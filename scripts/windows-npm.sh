@@ -65,7 +65,7 @@ windows_npm() {
         echo "Error: Could not convert the Windows stop helper path: $stop_helper" >&2
         return 1
     fi
-    token_file="$(mktemp "${TMPDIR:-/tmp}/jtScratch-start-XXXXXXXX")"
+    token_file="$(mktemp "${TMPDIR:-/tmp}/jtBrickTiles-start-XXXXXXXX")"
     if [ "$?" != "0" ] || [ -z "$token_file" ]; then
         echo "Error: Could not create a temporary Windows start token." >&2
         return 1

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# etrobo environment addon subcommand: update the jtScratch addon and its repositories with fast-forward only, or switch or delete their location
-addon_name="jtScratch"
+# etrobo environment addon subcommand: update the jtBrickTiles addon and its repositories with fast-forward only, or switch or delete their location
+addon_name="jtBrickTiles"
 # Copyright (c) 2026 jtLab, Hokkaido Information University
 # Contextualized by TANAHASHI, Jiro(aka jtFuruhata) <jt@do-johodai.ac.jp>
 # Released under the MIT license
@@ -9,9 +9,9 @@ addon_name="jtScratch"
 # Resolve the addon directory and script revision used by --version.
 addon_dir="$ETROBO_ADDON/$addon_name"
 ver="$(git -C "$addon_dir" log -1 --date=short --format="%cd.%h" -- scripts/repos 2>/dev/null)"
-usage="usage: jtScratch repos pull|push [editor|desktop|s3h|pxt|jtScratch ...]
-       jtScratch repos switch [--force-clean] </absolute/path/to/jtScratchRepos>
-       jtScratch repos delete </absolute/path/to/jtScratchRepos>"
+usage="usage: jtBrickTiles repos pull|push [editor|desktop|s3h|pxt|jtBrickTiles ...]
+       jtBrickTiles repos switch [--force-clean] </absolute/path/to/jtBrickTilesRepos>
+       jtBrickTiles repos delete </absolute/path/to/jtBrickTilesRepos>"
 
 # Show usage or version.
 if [ "$1" == "--help" ] || [ "$1" == "usage" ]; then
@@ -80,7 +80,7 @@ delete_location() {
 
     # Find the repositories and stop if deleting them would lose work.
     unset blocked
-    for name in scratch-editor scratch-desktop s3h pxt-jtscratch; do
+    for name in scratch-editor scratch-desktop s3h pxt-jtbricktiles; do
         repository="$location/$name"
         if [ ! -e "$repository" ] && [ ! -L "$repository" ]; then
             continue
@@ -116,7 +116,7 @@ delete_location() {
         return 1
     fi
     if [ "${#repositories[@]}" == "0" ]; then
-        echo "Error: No jtScratch repositories found in $location. Nothing was deleted." >&2
+        echo "Error: No jtBrickTiles repositories found in $location. Nothing was deleted." >&2
         return 1
     fi
 
@@ -189,7 +189,7 @@ for argument in "$@"; do
         desktop) select_desktop="selected" ;;
         s3h) select_s3h="selected" ;;
         pxt) select_pxt="selected" ;;
-        jtScratch|jtscratch) select_addon="selected" ;;
+        jtBrickTiles|jtbricktiles) select_addon="selected" ;;
         *)
             echo "Error: Invalid repos target: $argument. $usage" >&2
             exit 1
@@ -210,7 +210,7 @@ if [ -n "$select_desktop" ]; then targets+=(desktop); fi
 if [ -n "$select_s3h" ]; then targets+=(s3h); fi
 if [ -n "$select_pxt" ]; then targets+=(pxt); fi
 # The addon goes last: pulling it may replace this script, which Git does by writing new files.
-if [ -n "$select_addon" ]; then targets+=(jtScratch); fi
+if [ -n "$select_addon" ]; then targets+=(jtBrickTiles); fi
 
 if [ ! -f "$addon_dir/scripts/operation-locks.sh" ]; then
     echo "Error: Operation lock helper not found: $addon_dir/scripts/operation-locks.sh" >&2
@@ -225,7 +225,7 @@ pull_repository() {
 
     # Do not change sources while a build or start of the same target is running.
     # The MakeCode extension and the addon itself have no build lock.
-    if [ "$target" != "pxt" ] && [ "$target" != "jtScratch" ] && ! lock_target "$target"; then
+    if [ "$target" != "pxt" ] && [ "$target" != "jtBrickTiles" ] && ! lock_target "$target"; then
         return 1
     fi
     if ! git -C "$repo_dir" pull --ff-only; then
@@ -245,7 +245,7 @@ push_repository() {
         return 1
     fi
     if ! git -C "$repo_dir" merge-base --is-ancestor "@{upstream}" HEAD; then
-        echo "Error: $repo_dir is behind or has diverged from its upstream. Run 'jtScratch repos pull' first." >&2
+        echo "Error: $repo_dir is behind or has diverged from its upstream. Run 'jtBrickTiles repos pull' first." >&2
         return 1
     fi
     if ! git -C "$repo_dir" push "$remote" "HEAD:$merge_ref"; then
@@ -261,14 +261,14 @@ for target in "${targets[@]}"; do
         editor) repository="scratch-editor"; repo_dir="$addon_dir/repos/scratch-editor" ;;
         desktop) repository="scratch-desktop"; repo_dir="$addon_dir/repos/scratch-desktop" ;;
         s3h) repository="s3h"; repo_dir="$addon_dir/repos/s3h" ;;
-        pxt) repository="pxt-jtscratch"; repo_dir="$addon_dir/repos/pxt-jtscratch" ;;
-        jtScratch) repository="jtScratch"; repo_dir="$addon_dir" ;;
+        pxt) repository="pxt-jtbricktiles"; repo_dir="$addon_dir/repos/pxt-jtbricktiles" ;;
+        jtBrickTiles) repository="jtBrickTiles"; repo_dir="$addon_dir" ;;
     esac
     echo "== $action $repository"
 
     # Check the repository and its upstream before contacting the remote.
     if [ ! -d "$repo_dir" ] || [ "$(git -C "$repo_dir" rev-parse --is-inside-work-tree 2>/dev/null)" != "true" ]; then
-        echo "Error: Repository not found: $repo_dir. Run 'jtScratch install' first." >&2
+        echo "Error: Repository not found: $repo_dir. Run 'jtBrickTiles install' first." >&2
         failed+=("$repository")
         continue
     fi
@@ -295,7 +295,7 @@ done
 
 # Report the repositories that failed.
 if [ "${#failed[@]}" != "0" ]; then
-    echo "Error: jtScratch repos $action failed for: ${failed[*]}" >&2
+    echo "Error: jtBrickTiles repos $action failed for: ${failed[*]}" >&2
     exit 1
 fi
-echo "jtScratch repos $action completed."
+echo "jtBrickTiles repos $action completed."

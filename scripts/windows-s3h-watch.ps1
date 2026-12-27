@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Directory,
     # Marks Electron so that windows-stop.ps1 can find it even after this watcher has exited.
-    [ValidatePattern('^jtScratch-start-[a-zA-Z0-9]+$')]
+    [ValidatePattern('^jtBrickTiles-start-[a-zA-Z0-9]+$')]
     [string]$StartToken
 )
 $ErrorActionPreference = 'Stop'
@@ -16,13 +16,13 @@ $watcher = [System.IO.FileSystemWatcher]::new($Directory)
 $watcher.IncludeSubdirectories = $true
 $watcher.NotifyFilter = [IO.NotifyFilters]'FileName, DirectoryName, LastWrite'
 $watcher.InternalBufferSize = 32768
-$prefix = "jtScratch-s3h-$PID"
+$prefix = "jtBrickTiles-s3h-$PID"
 $process = $null
 $root = $null
 
 function Start-S3H {
     $arguments = @('.')
-    if ($StartToken) { $arguments += "--jtScratch-start=$StartToken" }
+    if ($StartToken) { $arguments += "--jtBrickTiles-start=$StartToken" }
     $script:process = Start-Process -FilePath $electron -ArgumentList $arguments -WorkingDirectory $Directory `
         -NoNewWindow -PassThru
     $null = $script:process.Handle

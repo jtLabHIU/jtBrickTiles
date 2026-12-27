@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# etrobo environment addon subcommand: jtScratch and jtS3H installer
-addon_name="jtScratch"
+# etrobo environment addon subcommand: jtBrickTiles and jtS3H installer
+addon_name="jtBrickTiles"
 subcommand="install"
 # Copyright (c) 2026 jtLab, Hokkaido Information University
 # by TANAHASHI, Jiro(aka jtFuruhata) <jt@do-johodai.ac.jp>
@@ -13,7 +13,7 @@ ver=`git -C "$addon_dir" log -1 --date=short --format="%cd.%h" -- scripts/instal
 
 # Show usage or version information without installing.
 if [ "$1" == "--help" ] || [ "$1" == "usage" ]; then
-    echo "usage: jtScratch install [--no-clone|--force-clean] [</absolute/path/to/jtScratchRepos>]"
+    echo "usage: jtBrickTiles install [--no-clone|--force-clean] [</absolute/path/to/jtBrickTilesRepos>]"
     exit 0
 elif [ "$1" == "--version" ] || [ "$1" == "version" ] || [ "$1" == "ver" ]; then
     echo "Ver.$ver"
@@ -30,40 +30,40 @@ elif [ "$1" == "--force-clean" ]; then
     shift
 fi
 if [ "$#" -gt 1 ] || { [ "$#" -gt 0 ] && [ "${1#--}" != "$1" ]; }; then
-    echo "Error: Invalid install arguments. Use: jtScratch install [--no-clone|--force-clean] [</absolute/path/to/jtScratchRepos>]" >&2
+    echo "Error: Invalid install arguments. Use: jtBrickTiles install [--no-clone|--force-clean] [</absolute/path/to/jtBrickTilesRepos>]" >&2
     exit 1
 fi
 
 # Resolve and validate the repository location before changing the environment.
 repos_link="$addon_dir/repos"
 if [ "$#" -gt 0 ]; then
-    jt_scratch_repos="$1"
+    jt_brick_tiles_repos="$1"
 elif [ -L "$repos_link" ]; then
     # Without a path, keep using the current location instead of the default one.
-    jt_scratch_repos="$(realpath -m -- "$repos_link")"
+    jt_brick_tiles_repos="$(realpath -m -- "$repos_link")"
     if [ "$?" != "0" ]; then
         echo "Error: Could not resolve repository link: $repos_link" >&2
         exit 1
     fi
 else
     if [ -z "$ETROBO_USERPROFILE" ]; then
-        echo "Error: ETROBO_USERPROFILE is not set. Specify an absolute jtScratchRepos path." >&2
+        echo "Error: ETROBO_USERPROFILE is not set. Specify an absolute jtBrickTilesRepos path." >&2
         exit 1
     fi
-    jt_scratch_repos="$ETROBO_USERPROFILE/jtScratchRepos"
+    jt_brick_tiles_repos="$ETROBO_USERPROFILE/jtBrickTilesRepos"
 fi
 
-if [ "${jt_scratch_repos#/}" == "$jt_scratch_repos" ]; then
-    echo "Error: jtScratchRepos must be an absolute path: $jt_scratch_repos" >&2
+if [ "${jt_brick_tiles_repos#/}" == "$jt_brick_tiles_repos" ]; then
+    echo "Error: jtBrickTilesRepos must be an absolute path: $jt_brick_tiles_repos" >&2
     exit 1
 fi
-jt_scratch_repos="$(realpath -m -- "$jt_scratch_repos")"
+jt_brick_tiles_repos="$(realpath -m -- "$jt_brick_tiles_repos")"
 if [ "$?" != "0" ]; then
-    echo "Error: Could not resolve jtScratchRepos path." >&2
+    echo "Error: Could not resolve jtBrickTilesRepos path." >&2
     exit 1
 fi
-if [ -e "$jt_scratch_repos" ] && [ ! -d "$jt_scratch_repos" ]; then
-    echo "Error: jtScratchRepos is not a directory: $jt_scratch_repos" >&2
+if [ -e "$jt_brick_tiles_repos" ] && [ ! -d "$jt_brick_tiles_repos" ]; then
+    echo "Error: jtBrickTilesRepos is not a directory: $jt_brick_tiles_repos" >&2
     exit 1
 fi
 unset switch_from
@@ -73,10 +73,10 @@ if [ -L "$repos_link" ]; then
         echo "Error: Could not resolve repository link: $repos_link" >&2
         exit 1
     fi
-    if [ "$existing_repos" -ef "$jt_scratch_repos" ]; then
+    if [ "$existing_repos" -ef "$jt_brick_tiles_repos" ]; then
         # Treat another spelling of the same directory (e.g. letter case on Windows) as the current one.
-        jt_scratch_repos="$existing_repos"
-    elif [ "$existing_repos" != "$jt_scratch_repos" ]; then
+        jt_brick_tiles_repos="$existing_repos"
+    elif [ "$existing_repos" != "$jt_brick_tiles_repos" ]; then
         if [ -n "$no_clone" ]; then
             echo "Error: $repos_link already points to a different directory." >&2
             exit 1
@@ -91,15 +91,15 @@ fi
 # Switching to another location: check the old one and ask before changing anything.
 if [ -n "$switch_from" ]; then
     # The old location must not contain the new one, because the user may delete it later.
-    if [ "${jt_scratch_repos#"${switch_from%/}/"}" != "$jt_scratch_repos" ]; then
-        echo "Error: The new location is inside the current one: $jt_scratch_repos" >&2
+    if [ "${jt_brick_tiles_repos#"${switch_from%/}/"}" != "$jt_brick_tiles_repos" ]; then
+        echo "Error: The new location is inside the current one: $jt_brick_tiles_repos" >&2
         exit 1
     fi
     # Windows npm can only use a Windows drive; check this before cloning.
     if [ "$ETROBO_OS" == "win" ]; then
-        new_repos_windows="$(wslpath -w "$jt_scratch_repos")"
+        new_repos_windows="$(wslpath -w "$jt_brick_tiles_repos")"
         if [ "$?" != "0" ] || [[ ! "$new_repos_windows" =~ ^[A-Za-z]:\\ ]]; then
-            echo "Error: The new location must be on a mounted Windows drive: $jt_scratch_repos" >&2
+            echo "Error: The new location must be on a mounted Windows drive: $jt_brick_tiles_repos" >&2
             exit 1
         fi
     fi
@@ -121,14 +121,14 @@ if [ -n "$switch_from" ]; then
     . "$addon_dir/scripts/repository-checks.sh"
 
     # Never delete anything that contains the repositories in use.
-    if [ -n "$force_clean" ] && is_same_or_inside "$switch_from" "$jt_scratch_repos"; then
-        echo "Error: --force-clean cannot be used because $jt_scratch_repos contains the current location: $switch_from" >&2
+    if [ -n "$force_clean" ] && is_same_or_inside "$switch_from" "$jt_brick_tiles_repos"; then
+        echo "Error: --force-clean cannot be used because $jt_brick_tiles_repos contains the current location: $switch_from" >&2
         exit 1
     fi
 
     # Stop if anything that cannot be cloned again would be left behind.
     unset leftover
-    for name in scratch-editor scratch-desktop s3h pxt-jtscratch; do
+    for name in scratch-editor scratch-desktop s3h pxt-jtbricktiles; do
         if [ ! -e "$switch_from/$name" ]; then
             continue
         fi
@@ -147,19 +147,19 @@ if [ -n "$switch_from" ]; then
     # Show what will happen and ask for confirmation.
     if [ ! -t 0 ]; then
         echo "Error: $repos_link already points to a different directory: $switch_from" >&2
-        echo "Switching to $jt_scratch_repos requires an interactive confirmation." >&2
+        echo "Switching to $jt_brick_tiles_repos requires an interactive confirmation." >&2
         exit 1
     fi
     {
-        echo "The jtScratch repositories are currently in: $switch_from"
+        echo "The jtBrickTiles repositories are currently in: $switch_from"
         if [ ! -d "$switch_from" ]; then
             echo "  This directory does not exist now, so it could not be checked for unsaved work."
         fi
-        echo "They will be switched to: $jt_scratch_repos"
-        for name in scratch-editor scratch-desktop s3h pxt-jtscratch; do
-            if [ -n "$force_clean" ] && { [ -e "$jt_scratch_repos/$name" ] || [ -L "$jt_scratch_repos/$name" ]; }; then
-                echo "  $name: DELETE $jt_scratch_repos/$name without checking for unsaved work, and clone"
-            elif [ -e "$jt_scratch_repos/$name" ]; then
+        echo "They will be switched to: $jt_brick_tiles_repos"
+        for name in scratch-editor scratch-desktop s3h pxt-jtbricktiles; do
+            if [ -n "$force_clean" ] && { [ -e "$jt_brick_tiles_repos/$name" ] || [ -L "$jt_brick_tiles_repos/$name" ]; }; then
+                echo "  $name: DELETE $jt_brick_tiles_repos/$name without checking for unsaved work, and clone"
+            elif [ -e "$jt_brick_tiles_repos/$name" ]; then
                 echo "  $name: use the existing repository and update it (git pull --ff-only)"
             else
                 echo "  $name: clone"
@@ -317,9 +317,9 @@ fi
 
 # Prepare the repository directory only when cloning is permitted.
 if [ -z "$no_clone" ]; then
-    mkdir -p "$jt_scratch_repos"
+    mkdir -p "$jt_brick_tiles_repos"
     if [ "$?" != "0" ]; then
-        echo "Error: Could not create jtScratchRepos directory: $jt_scratch_repos" >&2
+        echo "Error: Could not create jtBrickTilesRepos directory: $jt_brick_tiles_repos" >&2
         exit 1
     fi
 fi
@@ -336,7 +336,7 @@ elif [ -e "$repos_link" ]; then
 elif [ -n "$no_clone" ]; then
     echo "The repository link will be created after the existing repositories are prepared."
 else
-    ln -s "$jt_scratch_repos" "$repos_link"
+    ln -s "$jt_brick_tiles_repos" "$repos_link"
     if [ "$?" != "0" ]; then
         echo "Error: Could not create symbolic link at $repos_link. Use a filesystem that supports symbolic links." >&2
         exit 1
@@ -433,7 +433,7 @@ unset node_ready
 install_repository() {
     local name="$1"
     local url="$2"
-    local repo_dir="$jt_scratch_repos/$name"
+    local repo_dir="$jt_brick_tiles_repos/$name"
     local log_file="$logs_dir/install_$name.log"
     local inside_work_tree
 
@@ -479,7 +479,7 @@ install_repository() {
     fi
 
     # The MakeCode extension has no npm dependencies.
-    if [ "$name" == "pxt-jtscratch" ]; then
+    if [ "$name" == "pxt-jtbricktiles" ]; then
         return
     fi
 
@@ -542,9 +542,9 @@ install_repository() {
     echo "This may take several minutes. npm may print nothing for a while after the last script output (for example \"Prepare script complete\") while it audits packages and finishes the installation." | tee -a "$log_file"
     record_package_file_modes "$repo_dir" "$log_file"
     if [ "$name" == "s3h" ]; then
-        bash -c 'cd "$1" && npm install --omit=optional' jtScratch-install "$repo_dir" 2>&1 | tee -a "$log_file"
+        bash -c 'cd "$1" && npm install --omit=optional' jtBrickTiles-install "$repo_dir" 2>&1 | tee -a "$log_file"
     else
-        bash -c 'cd "$1" && npm install' jtScratch-install "$repo_dir" 2>&1 | tee -a "$log_file"
+        bash -c 'cd "$1" && npm install' jtBrickTiles-install "$repo_dir" 2>&1 | tee -a "$log_file"
     fi
     if [ "$?" != "0" ]; then
         echo "Error: Could not install $name dependencies. See $log_file" >&2
@@ -554,18 +554,18 @@ install_repository() {
     echo "Finished installing npm dependencies for $name." | tee -a "$log_file"
 }
 
-echo "Repositories will be stored in: $jt_scratch_repos"
+echo "Repositories will be stored in: $jt_brick_tiles_repos"
 echo "Logs will be stored in: $logs_dir"
 
 # Delete the repositories to be cloned again; links inside them are removed without following them.
 if [ -n "$force_clean" ]; then
-    for name in scratch-editor scratch-desktop s3h pxt-jtscratch; do
-        if [ ! -e "$jt_scratch_repos/$name" ] && [ ! -L "$jt_scratch_repos/$name" ]; then
+    for name in scratch-editor scratch-desktop s3h pxt-jtbricktiles; do
+        if [ ! -e "$jt_brick_tiles_repos/$name" ] && [ ! -L "$jt_brick_tiles_repos/$name" ]; then
             continue
         fi
-        echo "Deleting $jt_scratch_repos/$name (this may take several minutes) ..."
-        if ! rm -rf --one-file-system -- "$jt_scratch_repos/$name"; then
-            echo "Error: Could not delete all of $jt_scratch_repos/$name. Close programs that use it, and try again." >&2
+        echo "Deleting $jt_brick_tiles_repos/$name (this may take several minutes) ..."
+        if ! rm -rf --one-file-system -- "$jt_brick_tiles_repos/$name"; then
+            echo "Error: Could not delete all of $jt_brick_tiles_repos/$name. Close programs that use it, and try again." >&2
             exit 1
         fi
     done
@@ -575,13 +575,13 @@ fi
 install_repository "scratch-editor" "https://github.com/jtLabHIU/scratch-editor.git"
 install_repository "scratch-desktop" "https://github.com/jtLabHIU/scratch-desktop.git"
 install_repository "s3h" "https://github.com/jtLabHIU/s3h.git"
-install_repository "pxt-jtscratch" "https://github.com/jtLabHIU/pxt-jtscratch.git"
+install_repository "pxt-jtbricktiles" "https://github.com/jtLabHIU/pxt-jtbricktiles.git"
 
 # Set up Windows Node.js after the Linux installation.
 if [ "$ETROBO_OS" == "win" ] && [ -n "$node_ready" ]; then
-    node_version="$(cat "$jt_scratch_repos/scratch-editor/.nvmrc")"
+    node_version="$(cat "$jt_brick_tiles_repos/scratch-editor/.nvmrc")"
     if [ "$?" != "0" ] || [ "$node_version" == "" ]; then
-        echo "Error: Could not read the Windows Node.js version from $jt_scratch_repos/scratch-editor/.nvmrc" >&2
+        echo "Error: Could not read the Windows Node.js version from $jt_brick_tiles_repos/scratch-editor/.nvmrc" >&2
         exit 1
     fi
 
@@ -622,7 +622,7 @@ if [ "$ETROBO_OS" == "win" ] && [ -n "$node_ready" ]; then
     fi
     . "$addon_dir/scripts/windows-npm.sh"
     for name in scratch-editor scratch-desktop s3h; do
-        repo_dir="$jt_scratch_repos/$name"
+        repo_dir="$jt_brick_tiles_repos/$name"
         if [ ! -d "$repo_dir" ]; then
             continue
         fi
@@ -676,9 +676,9 @@ if [ "$ETROBO_OS" == "win" ] && [ -n "$node_ready" ]; then
 fi
 
 # Prepare Windows-only external applications after repository dependencies.
-if [ "$ETROBO_OS" == "win" ] && [ -d "$jt_scratch_repos/s3h" ]; then
+if [ "$ETROBO_OS" == "win" ] && [ -d "$jt_brick_tiles_repos/s3h" ]; then
     log_file="$logs_dir/install_s3h.log"
-    if ! bash "$jt_scratch_repos/s3h/scripts/install-external-apps.sh" 2>&1 | tee -a "$log_file"; then
+    if ! bash "$jt_brick_tiles_repos/s3h/scripts/install-external-apps.sh" 2>&1 | tee -a "$log_file"; then
         echo "Error: Could not prepare external applications for s3h. See $log_file" >&2
         exit 1
     fi
@@ -691,11 +691,11 @@ if [ -n "$incomplete" ]; then
     echo "To prepare them, copy and run this command:" >&2
     echo >&2
     if [ -L "$repos_link" ]; then
-        printf '  jtScratch install %q\n' "$jt_scratch_repos" >&2
+        printf '  jtBrickTiles install %q\n' "$jt_brick_tiles_repos" >&2
         echo >&2
         echo "Use the existing repository link target shown above." >&2
     else
-        echo "  jtScratch install" >&2
+        echo "  jtBrickTiles install" >&2
         echo >&2
         echo "To use a different location, append its absolute path to the command." >&2
     fi
@@ -708,18 +708,18 @@ fi
 if [ -n "$switch_from" ]; then
     # A copied node_modules may still link to the old repositories, so check where its links lead.
     unset wrong_link
-    for workspace_dir in "$jt_scratch_repos/scratch-editor/packages"/*; do
-        link="$jt_scratch_repos/scratch-editor/node_modules/@scratch/${workspace_dir##*/}"
+    for workspace_dir in "$jt_brick_tiles_repos/scratch-editor/packages"/*; do
+        link="$jt_brick_tiles_repos/scratch-editor/node_modules/@scratch/${workspace_dir##*/}"
         if { [ -e "$link" ] || [ -L "$link" ]; } &&
            [ "$(realpath -m -- "$link")" != "$(realpath -m -- "$workspace_dir")" ]; then
             wrong_link="$link"
             break
         fi
     done
-    link="$jt_scratch_repos/scratch-desktop/node_modules/@scratch/scratch-gui"
+    link="$jt_brick_tiles_repos/scratch-desktop/node_modules/@scratch/scratch-gui"
     if [ -z "$wrong_link" ] && { [ -e "$link" ] || [ -L "$link" ]; }; then
         link_target="$(realpath -m -- "$link")"
-        if [ "${link_target#"$jt_scratch_repos/"}" == "$link_target" ]; then
+        if [ "${link_target#"$jt_brick_tiles_repos/"}" == "$link_target" ]; then
             wrong_link="$link"
         fi
     fi
@@ -736,7 +736,7 @@ if [ -n "$switch_from" ]; then
             echo "Error: Could not convert the old GUI path to a Windows path: $switch_from" >&2
             exit 1
         fi
-        if ! windows_npm "$jt_scratch_repos/scratch-editor" gui-unregister "" "" "$old_gui_windows"; then
+        if ! windows_npm "$jt_brick_tiles_repos/scratch-editor" gui-unregister "" "" "$old_gui_windows"; then
             echo "Error: Could not remove the Windows npm global link to the old GUI." >&2
             exit 1
         fi
@@ -750,34 +750,34 @@ if [ -n "$switch_from" ]; then
 
     # Replace the link in one step so that it never goes missing.
     new_link="$repos_link.new.$$"
-    if ! ln -s "$jt_scratch_repos" "$new_link" || ! mv -fT -- "$new_link" "$repos_link"; then
+    if ! ln -s "$jt_brick_tiles_repos" "$new_link" || ! mv -fT -- "$new_link" "$repos_link"; then
         echo "Error: Could not replace the symbolic link at $repos_link." >&2
         rm -f -- "$new_link"
         exit 1
     fi
     trap - EXIT
-    echo "Switched the repository location to: $jt_scratch_repos"
+    echo "Switched the repository location to: $jt_brick_tiles_repos"
     echo "The old location was kept: $switch_from"
 fi
 
 # Avoid selecting a clone location until a no-clone setup is complete.
 if [ -n "$no_clone" ] && [ ! -L "$repos_link" ]; then
-    ln -s "$jt_scratch_repos" "$repos_link"
+    ln -s "$jt_brick_tiles_repos" "$repos_link"
     if [ "$?" != "0" ]; then
         echo "Error: Could not create symbolic link at $repos_link. Use a filesystem that supports symbolic links." >&2
         exit 1
     fi
 fi
 
-echo "jtScratch repositories and dependencies installed successfully."
+echo "jtBrickTiles repositories and dependencies installed successfully."
 
 # Finish a switch in a shell activated for the new location, without installing again.
 if [ -n "$switch_from" ]; then
     echo "Activating the new location. On Windows this rebuilds Desktop, which may take a while."
-    echo "If it fails, run 'jtScratch activate' to retry. Reopen the VS Code window afterwards."
+    echo "If it fails, run 'jtBrickTiles activate' to retry. Reopen the VS Code window afterwards."
     # Release the operation locks, which the build and the new shell must not inherit.
     exec 7>&- 8>&- 9>&-
     unset ETROBO_ADDON_ACTIVATION_SOURCE
-    export ETROBO_ADDON_JTSCRATCH_INSTALLED="installed"
+    export ETROBO_ADDON_JTBRICKTILES_INSTALLED="installed"
     exec "$addon_dir/scripts/activate"
 fi

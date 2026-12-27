@@ -102,11 +102,11 @@ class ScriptValidationTests(unittest.TestCase):
         manager = ADDON_DIR.parent / "scripts/addonman"
         if not manager.is_file():
             self.skipTest("addonman is not available")
-        with tempfile.TemporaryDirectory(prefix="jtScratch tests ") as temporary:
+        with tempfile.TemporaryDirectory(prefix="jtBrickTiles tests ") as temporary:
             root = Path(temporary)
-            scripts = root / "jtScratch/scripts"
+            scripts = root / "jtBrickTiles/scripts"
             scripts.mkdir(parents=True)
-            launcher = scripts / "jtScratch"
+            launcher = scripts / "jtBrickTiles"
             launcher.write_text(
                 '#!/usr/bin/env bash\n'
                 'printf "%s %s" "$ETROBO_ADDON_ACTIVATION_SOURCE" "$*" > "$CALLS"\n'
@@ -133,7 +133,7 @@ class ScriptValidationTests(unittest.TestCase):
                     with self.subTest(os=os_name, mode=mode):
                         (root / "calls").unlink(missing_ok=True)
                         result = subprocess.run(
-                            ["bash", str(manager), "open", "jtScratch", mode],
+                            ["bash", str(manager), "open", "jtBrickTiles", mode],
                             env=environment, capture_output=True, text=True,
                         )
                         self.assertEqual(result.returncode, 0, result.stderr)
@@ -142,7 +142,7 @@ class ScriptValidationTests(unittest.TestCase):
     def test_no_clone_installs_tools_and_reports_incomplete_setup_once(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            addon = root / "jtScratch"
+            addon = root / "jtBrickTiles"
             addon.mkdir()
             (addon / "scripts").mkdir()
             commands = root / "commands"
@@ -179,11 +179,11 @@ class ScriptValidationTests(unittest.TestCase):
                 env=environment, capture_output=True, text=True,
             )
             self.assertEqual(result.returncode, 10)
-            self.assertEqual(result.stderr.splitlines().count("  jtScratch install"), 1)
+            self.assertEqual(result.stderr.splitlines().count("  jtBrickTiles install"), 1)
             self.assertIn("ACTION REQUIRED", result.stderr)
             self.assertIn("append its absolute path to the command", result.stderr)
             self.assertFalse((addon / "repos").is_symlink())
-            self.assertFalse((root / "jtScratchRepos").exists())
+            self.assertFalse((root / "jtBrickTilesRepos").exists())
 
             target = root / "existing repos 'quoted'"
             (addon / "repos").symlink_to(os.path.relpath(target, addon), target_is_directory=True)
@@ -192,8 +192,8 @@ class ScriptValidationTests(unittest.TestCase):
                 env=environment, capture_output=True, text=True,
             )
             self.assertEqual(result.returncode, 10)
-            command = next(line for line in result.stderr.splitlines() if line.startswith("  jtScratch install "))
-            self.assertEqual(shlex.split(command), ["jtScratch", "install", str(target)])
+            command = next(line for line in result.stderr.splitlines() if line.startswith("  jtBrickTiles install "))
+            self.assertEqual(shlex.split(command), ["jtBrickTiles", "install", str(target)])
             self.assertFalse(target.exists())
 
             target.mkdir()
@@ -204,9 +204,9 @@ class ScriptValidationTests(unittest.TestCase):
                 env=environment, capture_output=True, text=True,
             )
             self.assertEqual(result.returncode, 10)
-            self.assertEqual(result.stderr.count("  jtScratch install "), 1)
-            command = next(line for line in result.stderr.splitlines() if line.startswith("  jtScratch install "))
-            self.assertEqual(shlex.split(command), ["jtScratch", "install", str(target)])
+            self.assertEqual(result.stderr.count("  jtBrickTiles install "), 1)
+            command = next(line for line in result.stderr.splitlines() if line.startswith("  jtBrickTiles install "))
+            self.assertEqual(shlex.split(command), ["jtBrickTiles", "install", str(target)])
             self.assertIn("existing repository link target", result.stderr)
             self.assertIn(".nvmrc", result.stderr)
             self.assertNotIn("nvm install", calls.read_text())
@@ -244,7 +244,7 @@ class ScriptValidationTests(unittest.TestCase):
             )
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("not a Git repository", result.stderr)
-            for name in ("s3h", "pxt-jtscratch"):
+            for name in ("s3h", "pxt-jtbricktiles"):
                 subprocess.run(["git", "init", "-q", str(target / name)], check=True)
             (target / "s3h/scripts").mkdir()
             (target / "s3h/scripts/install-external-apps.sh").write_text('echo "external apps" >> "$CALLS"\n')
@@ -277,10 +277,10 @@ class ScriptValidationTests(unittest.TestCase):
             self.skipTest("addonman is not available")
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            addon = root / "jtScratch"
+            addon = root / "jtBrickTiles"
             scripts = addon / "scripts"
             scripts.mkdir(parents=True)
-            for name in ("jtScratch", "activate", "install"):
+            for name in ("jtBrickTiles", "activate", "install"):
                 wrapper = scripts / name
                 script = shlex.quote(str(ADDON_DIR / "scripts" / name))
                 wrapper.write_text(f'#!/bin/sh\nexec /bin/bash {script} "$@"\n')
@@ -291,7 +291,7 @@ class ScriptValidationTests(unittest.TestCase):
                 ("sudo", 'if [ -n "$FAIL_SUDO" ]; then exit 1; fi'),
                 ("dpkg", "echo i386"),
                 ("git", "exit 0"),
-                ("bash", 'printf "%s\\n%s\\n%s\\n" "$PWD" "$ETROBO_ADDON_JTSCRATCH_ACTIVATION" "$*" > "$SHELL_CAPTURE"'),
+                ("bash", 'printf "%s\\n%s\\n%s\\n" "$PWD" "$ETROBO_ADDON_JTBRICKTILES_ACTIVATION" "$*" > "$SHELL_CAPTURE"'),
             ):
                 command = commands / name
                 command.write_text(f"#!/bin/sh\n{body}\n")
@@ -307,12 +307,12 @@ class ScriptValidationTests(unittest.TestCase):
                 PATH=f"{commands}{os.pathsep}{environment['PATH']}", FAIL_SUDO="",
             )
             result = subprocess.run(
-                ["/bin/bash", str(manager), "open", "jtScratch", "shell"],
+                ["/bin/bash", str(manager), "open", "jtBrickTiles", "shell"],
                 env=environment, capture_output=True, text=True,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(capture.read_text().splitlines(), [str(addon), "activated", "-i"])
-            self.assertEqual(result.stderr.splitlines().count("  jtScratch install"), 1)
+            self.assertEqual(result.stderr.splitlines().count("  jtBrickTiles install"), 1)
             self.assertIn("ACTION REQUIRED", result.stderr)
             self.assertIn("append its absolute path to the command", result.stderr)
             self.assertIn("without activating a Node.js version", result.stderr)
@@ -321,7 +321,7 @@ class ScriptValidationTests(unittest.TestCase):
             capture.unlink()
             environment["FAIL_SUDO"] = "fail"
             result = subprocess.run(
-                ["/bin/bash", str(manager), "open", "jtScratch", "shell"],
+                ["/bin/bash", str(manager), "open", "jtBrickTiles", "shell"],
                 env=environment, capture_output=True, text=True,
             )
             self.assertNotEqual(result.returncode, 0)
@@ -331,7 +331,7 @@ class ScriptValidationTests(unittest.TestCase):
     def test_partial_activation_uses_available_node_version(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            addon = root / "jtScratch"
+            addon = root / "jtBrickTiles"
             editor = addon / "repos/scratch-editor"
             editor.mkdir(parents=True)
             (editor / ".nvmrc").write_text("20\n")
@@ -348,7 +348,7 @@ class ScriptValidationTests(unittest.TestCase):
             shell = commands / "bash"
             shell.write_text(
                 '#!/bin/sh\nprintf "%s\\n%s\\n%s\\n" "$PWD" '
-                '"$ETROBO_ADDON_JTSCRATCH_ACTIVATION" "$NODE_SWITCHED" > "$SHELL_CAPTURE"\n'
+                '"$ETROBO_ADDON_JTBRICKTILES_ACTIVATION" "$NODE_SWITCHED" > "$SHELL_CAPTURE"\n'
             )
             shell.chmod(0o755)
             capture = root / "shell-capture"
@@ -369,7 +369,7 @@ class ScriptValidationTests(unittest.TestCase):
     def test_activation_passes_no_clone_only_for_managed_launches(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            scripts = root / "jtScratch/scripts"
+            scripts = root / "jtBrickTiles/scripts"
             scripts.mkdir(parents=True)
             installer = scripts / "install"
             installer.write_text('#!/usr/bin/env bash\nprintf "%s" "$*" > "$CALLS"\nexit 1\n')
@@ -389,8 +389,8 @@ class ScriptValidationTests(unittest.TestCase):
     def test_normal_install_clones_missing_repositories(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            (root / "jtScratch").mkdir()
-            (root / "jtScratch/scripts").mkdir()
+            (root / "jtBrickTiles").mkdir()
+            (root / "jtBrickTiles/scripts").mkdir()
             commands = root / "commands"
             commands.mkdir()
             git = shutil.which("git")
@@ -432,7 +432,7 @@ class ScriptValidationTests(unittest.TestCase):
                     "https://github.com/jtLabHIU/scratch-editor.git",
                     "https://github.com/jtLabHIU/scratch-desktop.git",
                     "https://github.com/jtLabHIU/s3h.git",
-                    "https://github.com/jtLabHIU/pxt-jtscratch.git",
+                    "https://github.com/jtLabHIU/pxt-jtbricktiles.git",
                 ],
             )
 
@@ -440,7 +440,7 @@ class ScriptValidationTests(unittest.TestCase):
             for name in ("scratch-editor", "s3h"):
                 subprocess.run([git, "init", "-q", str(existing / name)], check=True)
             (existing / "scratch-editor/.nvmrc").write_text("20\n")
-            link = root / "jtScratch/repos"
+            link = root / "jtBrickTiles/repos"
             link.unlink()
             link.symlink_to(existing, target_is_directory=True)
             (root / "calls").write_text("")
@@ -452,18 +452,18 @@ class ScriptValidationTests(unittest.TestCase):
             self.assertEqual(
                 (root / "calls").read_text().splitlines(),
                 ["https://github.com/jtLabHIU/scratch-desktop.git",
-                 "https://github.com/jtLabHIU/pxt-jtscratch.git"],
+                 "https://github.com/jtLabHIU/pxt-jtbricktiles.git"],
             )
             self.assertTrue((existing / "scratch-desktop/.git").is_dir())
             self.assertTrue((root / "repos/s3h/.git").is_dir())
-            self.assertIn("Using existing repository", (root / "jtScratch/logs/install_s3h.log").read_text())
+            self.assertIn("Using existing repository", (root / "jtBrickTiles/logs/install_s3h.log").read_text())
             self.assertNotIn("ACTION REQUIRED", result.stderr)
 
     def test_windows_activation_passes_no_clone_to_installer(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            addon = root / "jtScratch"
-            for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtscratch"):
+            addon = root / "jtBrickTiles"
+            for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtbricktiles"):
                 subprocess.run(["git", "init", "-q", str(addon / "repos" / name)], check=True)
             (addon / "repos/scratch-editor/.nvmrc").write_text("20\n")
             scripts = addon / "scripts"
@@ -498,8 +498,8 @@ class ScriptValidationTests(unittest.TestCase):
     def test_windows_activation_prepares_and_builds_on_node_version_change(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            addon = root / "jtScratch"
-            for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtscratch"):
+            addon = root / "jtBrickTiles"
+            for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtbricktiles"):
                 subprocess.run(["git", "init", "-q", str(addon / "repos" / name)], check=True)
             nvmrc = addon / "repos/scratch-editor/.nvmrc"
             nvmrc.write_text("24.22.2\n")
@@ -530,7 +530,7 @@ class ScriptValidationTests(unittest.TestCase):
             for name, body in (
                 ("wslpath", "echo mock-path"),
                 ("powershell.exe", 'exit "${WINDOWS_SWITCH_STATUS:-0}"'),
-                ("bash", 'echo "shell $ETROBO_ADDON_JTSCRATCH_ACTIVATION" >> "$CALLS"'),
+                ("bash", 'echo "shell $ETROBO_ADDON_JTBRICKTILES_ACTIVATION" >> "$CALLS"'),
             ):
                 command = commands / name
                 command.write_text(f"#!/bin/sh\n{body}\n")
@@ -566,9 +566,9 @@ class ScriptValidationTests(unittest.TestCase):
             # The installer's own activation after a switch rebuilds without installing again.
             calls.write_text("")
             (addon / "logs/node-update.state").unlink()
-            environment["ETROBO_ADDON_JTSCRATCH_INSTALLED"] = "installed"
+            environment["ETROBO_ADDON_JTBRICKTILES_INSTALLED"] = "installed"
             result = activate()
-            environment.pop("ETROBO_ADDON_JTSCRATCH_INSTALLED")
+            environment.pop("ETROBO_ADDON_JTBRICKTILES_INSTALLED")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(
                 calls.read_text().splitlines(),
@@ -658,8 +658,8 @@ class ScriptValidationTests(unittest.TestCase):
     def test_activation_requires_all_repositories(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            addon = root / "jtScratch"
-            for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtscratch"):
+            addon = root / "jtBrickTiles"
+            for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtbricktiles"):
                 subprocess.run(["git", "init", "-q", str(addon / "repos" / name)], check=True)
             (addon / "repos/scratch-editor/.nvmrc").write_text("20\n")
             scripts = addon / "scripts"
@@ -673,7 +673,7 @@ class ScriptValidationTests(unittest.TestCase):
             commands = root / "commands"
             commands.mkdir()
             shell = commands / "bash"
-            shell.write_text('#!/bin/sh\nprintf "%s" "$ETROBO_ADDON_JTSCRATCH_ACTIVATION" > "$CAPTURE"\n')
+            shell.write_text('#!/bin/sh\nprintf "%s" "$ETROBO_ADDON_JTBRICKTILES_ACTIVATION" > "$CAPTURE"\n')
             shell.chmod(0o755)
             (commands / "git").symlink_to(shutil.which("git", path=os.defpath))
             calls = root / "calls"
@@ -702,8 +702,8 @@ class ScriptValidationTests(unittest.TestCase):
             self.assertEqual(capture.read_text(), "activated")
             self.assertEqual(calls.read_text(), "")
 
-            # Missing s3h or pxt-jtscratch triggers the installer like the other repositories.
-            for name in ("pxt-jtscratch", "s3h"):
+            # Missing s3h or pxt-jtbricktiles triggers the installer like the other repositories.
+            for name in ("pxt-jtbricktiles", "s3h"):
                 with self.subTest(missing=name):
                     (addon / "repos" / name).rename(root / name)
                     result = activate("workspace")
@@ -718,13 +718,13 @@ class ScriptValidationTests(unittest.TestCase):
             result = activate("")
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(calls.read_text().splitlines(), ["install "])
-            self.assertIn("jtScratch install failed", result.stderr)
+            self.assertIn("jtBrickTiles install failed", result.stderr)
             self.assertFalse(capture.exists())
 
     def test_repos_pull_and_push_fast_forward_only(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            addon = root / "jtScratch"
+            addon = root / "jtBrickTiles"
             environment = os.environ.copy()
             environment.update(
                 ETROBO_ADDON=str(root),
@@ -746,18 +746,18 @@ class ScriptValidationTests(unittest.TestCase):
 
             # Each repository is cloned from a bare remote; the seed clone acts as another machine.
             for name, clone in (
-                ("jtScratch", addon),
+                ("jtBrickTiles", addon),
                 ("scratch-editor", addon / "repos/scratch-editor"),
                 ("scratch-desktop", addon / "repos/scratch-desktop"),
                 ("s3h", addon / "repos/s3h"),
-                ("pxt-jtscratch", addon / "repos/pxt-jtscratch"),
+                ("pxt-jtbricktiles", addon / "repos/pxt-jtbricktiles"),
             ):
                 remote = root / "remotes" / f"{name}.git"
                 git("init", "-q", "--bare", "-b", "main", str(remote))
                 seed = root / "seed" / name
                 git("clone", "-q", str(remote), str(seed))
                 git("checkout", "-q", "-b", "main", cwd=seed)
-                if name == "jtScratch":
+                if name == "jtBrickTiles":
                     (seed / ".gitignore").write_text("/repos\n/logs\n")
                     git("add", ".gitignore", cwd=seed)
                 commit(seed, "initial")
@@ -778,7 +778,7 @@ class ScriptValidationTests(unittest.TestCase):
             # Usage, version, and argument errors.
             result = repos("--help")
             self.assertEqual(result.returncode, 0)
-            self.assertIn("usage: jtScratch repos pull|push", result.stdout)
+            self.assertIn("usage: jtBrickTiles repos pull|push", result.stdout)
             self.assertEqual(repos("--version").returncode, 0)
             for arguments in ((), ("fetch",), ("pull", "unknown")):
                 with self.subTest(arguments=arguments):
@@ -792,39 +792,39 @@ class ScriptValidationTests(unittest.TestCase):
             result = repos("pull", "desktop")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertFalse((editor / "remote-change").exists())
-            commit(root / "seed/jtScratch", "addon-change")
-            git("push", "-q", "origin", "main", cwd=root / "seed/jtScratch")
+            commit(root / "seed/jtBrickTiles", "addon-change")
+            git("push", "-q", "origin", "main", cwd=root / "seed/jtBrickTiles")
             result = repos("pull")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue((editor / "remote-change").exists())
             self.assertTrue((addon / "addon-change").exists())
-            self.assertIn("jtScratch repos pull completed.", result.stdout)
+            self.assertIn("jtBrickTiles repos pull completed.", result.stdout)
             self.assertEqual(
                 [line for line in result.stdout.splitlines() if line.startswith("== ")],
                 ["== pull scratch-editor", "== pull scratch-desktop", "== pull s3h",
-                 "== pull pxt-jtscratch", "== pull jtScratch"],
+                 "== pull pxt-jtbricktiles", "== pull jtBrickTiles"],
             )
 
             # The MakeCode extension can be pulled and pushed on its own.
-            commit(root / "seed/pxt-jtscratch", "extension-change")
-            git("push", "-q", "origin", "main", cwd=root / "seed/pxt-jtscratch")
+            commit(root / "seed/pxt-jtbricktiles", "extension-change")
+            git("push", "-q", "origin", "main", cwd=root / "seed/pxt-jtbricktiles")
             result = repos("pull", "pxt")
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertTrue((addon / "repos/pxt-jtscratch/extension-change").exists())
-            commit(addon / "repos/pxt-jtscratch", "extension-local")
+            self.assertTrue((addon / "repos/pxt-jtbricktiles/extension-change").exists())
+            commit(addon / "repos/pxt-jtbricktiles", "extension-local")
             result = repos("push", "pxt")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(
-                git("rev-parse", "main", cwd=root / "remotes/pxt-jtscratch.git"),
-                git("rev-parse", "HEAD", cwd=addon / "repos/pxt-jtscratch"),
+                git("rev-parse", "main", cwd=root / "remotes/pxt-jtbricktiles.git"),
+                git("rev-parse", "HEAD", cwd=addon / "repos/pxt-jtbricktiles"),
             )
 
             # The addon itself can be pushed on its own.
             commit(addon, "addon-local")
-            result = repos("push", "jtScratch")
+            result = repos("push", "jtBrickTiles")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(
-                git("rev-parse", "main", cwd=root / "remotes/jtScratch.git"),
+                git("rev-parse", "main", cwd=root / "remotes/jtBrickTiles.git"),
                 git("rev-parse", "HEAD", cwd=addon),
             )
 
@@ -846,7 +846,7 @@ class ScriptValidationTests(unittest.TestCase):
             remote_head = git("rev-parse", "main", cwd=root / "remotes/scratch-editor.git")
             result = repos("push", "editor")
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("Run 'jtScratch repos pull' first", result.stderr)
+            self.assertIn("Run 'jtBrickTiles repos pull' first", result.stderr)
             self.assertEqual(git("rev-parse", "main", cwd=root / "remotes/scratch-editor.git"), remote_head)
             result = repos("pull", "editor")
             self.assertNotEqual(result.returncode, 0)
@@ -889,7 +889,7 @@ class ScriptValidationTests(unittest.TestCase):
         for subcommand in ("not-a-subcommand", "build-linked"):
             with self.subTest(subcommand=subcommand):
                 result = subprocess.run(
-                    ["bash", str(ADDON_DIR / "scripts/jtScratch"), subcommand],
+                    ["bash", str(ADDON_DIR / "scripts/jtBrickTiles"), subcommand],
                     env=environment,
                     capture_output=True,
                     text=True,
@@ -903,13 +903,13 @@ class ScriptValidationTests(unittest.TestCase):
         environment["ETROBO_ADDON"] = str(ADDON_DIR.parent)
         environment["PATH"] = f"{ADDON_DIR / 'scripts'}:{environment['PATH']}"
         result = subprocess.run(
-            ["jtscratch", "--help"],
+            ["jtbricktiles", "--help"],
             env=environment,
             capture_output=True,
             text=True,
         )
         self.assertEqual(result.returncode, 0)
-        self.assertIn("usage: jtScratch <command>", result.stdout)
+        self.assertIn("usage: jtBrickTiles <command>", result.stdout)
         self.assertEqual(result.stderr, "")
 
     def test_existing_repository_must_be_valid(self):
@@ -925,7 +925,7 @@ class ScriptValidationTests(unittest.TestCase):
             environment = os.environ.copy()
             environment.update(
                 INSTALL_SCRIPT=str(ADDON_DIR / "scripts/install"),
-                jt_scratch_repos=str(repos),
+                jt_brick_tiles_repos=str(repos),
                 logs_dir=str(logs),
                 node_ready="ready",
                 ETROBO_OS="linux",
@@ -954,7 +954,7 @@ class ScriptValidationTests(unittest.TestCase):
     def test_activation_rejects_missing_nvm_after_install(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            addon = root / "jtScratch"
+            addon = root / "jtBrickTiles"
             editor = addon / "repos/scratch-editor"
             editor.mkdir(parents=True)
             (editor / ".nvmrc").write_text("20\n")
@@ -987,7 +987,7 @@ class ScriptValidationTests(unittest.TestCase):
             nvm = root / "nvm"
             nvm.mkdir()
             (nvm / "nvm.sh").write_text("return 2\n")
-            (root / "jtScratch").mkdir()
+            (root / "jtBrickTiles").mkdir()
             environment = os.environ.copy()
             environment.update(
                 ETROBO_ADDON=str(root),
@@ -1015,14 +1015,14 @@ class ScriptValidationTests(unittest.TestCase):
             text=True,
         ).strip()
         environment = os.environ.copy()
-        environment["JTSCRATCH_TEST_SCRIPT"] = script
+        environment["JTBRICKTILES_TEST_SCRIPT"] = script
         environment["WSLENV"] = ":".join(
-            filter(None, [environment.get("WSLENV"), "JTSCRATCH_TEST_SCRIPT"])
+            filter(None, [environment.get("WSLENV"), "JTBRICKTILES_TEST_SCRIPT"])
         )
         command = (
             "$tokens = $null; $errors = $null; "
             "$ast = [System.Management.Automation.Language.Parser]::ParseFile("
-            "$env:JTSCRATCH_TEST_SCRIPT, [ref]$tokens, [ref]$errors); "
+            "$env:JTBRICKTILES_TEST_SCRIPT, [ref]$tokens, [ref]$errors); "
             "if ($errors.Count -ne 0 -or $null -eq $ast.ParamBlock) { exit 1 }; "
             "$names = @($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }); "
             "if ('NodeVersion' -notin $names -or 'SwitchOnly' -notin $names) { exit 1 }"
@@ -1102,10 +1102,10 @@ class ScriptValidationTests(unittest.TestCase):
         environment["JTS_TEST_HELPER"] = helper
         environment["WSLENV"] = ":".join(filter(None, [environment.get("WSLENV"), "JTS_TEST_HELPER"]))
         command = (
-            "$env:Path = 'C:\\jtScratch-test-missing'; "
+            "$env:Path = 'C:\\jtBrickTiles-test-missing'; "
             "$env:NVM_HOME = ''; $env:NVM_SYMLINK = ''; "
             ". $env:JTS_TEST_HELPER; Update-EnvironmentFromRegistry; "
-            "if (($env:Path -split ';') -notcontains 'C:\\jtScratch-test-missing') { exit 1 }; "
+            "if (($env:Path -split ';') -notcontains 'C:\\jtBrickTiles-test-missing') { exit 1 }; "
             "foreach ($scope in @('Machine', 'User')) { "
             "$path = [Environment]::GetEnvironmentVariable('Path', $scope); "
             "foreach ($entry in ($path -split ';')) { "
@@ -1134,14 +1134,14 @@ class ScriptValidationTests(unittest.TestCase):
             ["wslpath", "-w", str(ADDON_DIR / "scripts" / name)], text=True,
         ).strip()
         environment = os.environ.copy()
-        environment["JTSCRATCH_TEST_SCRIPT"] = script
+        environment["JTBRICKTILES_TEST_SCRIPT"] = script
         environment["WSLENV"] = ":".join(
-            filter(None, [environment.get("WSLENV"), "JTSCRATCH_TEST_SCRIPT"])
+            filter(None, [environment.get("WSLENV"), "JTBRICKTILES_TEST_SCRIPT"])
         )
         command = (
             "$tokens = $null; $errors = $null; "
             "[void][System.Management.Automation.Language.Parser]::ParseFile("
-            "$env:JTSCRATCH_TEST_SCRIPT, [ref]$tokens, [ref]$errors); "
+            "$env:JTBRICKTILES_TEST_SCRIPT, [ref]$tokens, [ref]$errors); "
             "if ($errors.Count -gt 0) { $errors | ForEach-Object { "
             "[Console]::Error.WriteLine($_.ToString()) }; exit 1 }"
         )

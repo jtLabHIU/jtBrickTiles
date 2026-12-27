@@ -1,7 +1,7 @@
 {
 	"folders": [
 		{
-			"name": "jtScratch",
+			"name": "jtBrickTiles",
 			"path": "."
 		},
 		{
@@ -17,24 +17,24 @@
 			"path": "repos/s3h"
 		},
 		{
-			"name": "pxt-jtscratch",
-			"path": "repos/pxt-jtscratch"
+			"name": "pxt-jtbricktiles",
+			"path": "repos/pxt-jtbricktiles"
 		}
 	],
 	"settings": {
 		"js/ts.tsdk.path": "repos/scratch-editor/node_modules/typescript/lib",
 		"js/ts.tsdk.promptToUseWorkspaceVersion": true,
 		"terminal.integrated.env.linux": {
-			"PATH": "${workspaceFolder:jtScratch}/scripts:${env:PATH}"
+			"PATH": "${workspaceFolder:jtBrickTiles}/scripts:${env:PATH}"
 		}
 	},
 	"tasks": {
 		"version": "2.0.0",
 		"tasks": [
 			{
-				"label": "jtScratch",
+				"label": "jtBrickTiles",
 				"type": "process",
-				"command": "${workspaceFolder:jtScratch}/scripts/jtScratch",
+				"command": "${workspaceFolder:jtBrickTiles}/scripts/jtBrickTiles",
 				"args": [
 					"activate"
 				],

@@ -2082,3 +2082,17 @@
   - MakeCodeで「切断」を選ぶと、タブを開いたままでも、60件を3回ともすべて受け取り、20秒で2832件（送り直し0回）に戻りました。
   - ホームボタンを押してタブのUSBマークが消えた状態でも、60件を3回ともすべて受け取り、20秒で2814件（送り直し0回）でした。
     1回押すだけで済むので、説明書にはこちらを書きます（ユーザーの案）。
+
+### jtScratchからjtBrickTilesへの名前の変更
+
+- **問題**：Scratchの[商標ガイドライン](https://mitscratch.freshdesk.com/en/support/solutions/articles/4000232107-scratch-trademark-guidelines)は、
+  許可なく製品などの名前に `Scratch` を使うことを禁じていて、`jtScratch` という名前が当てはまるとみられます。
+- **対処**：5つのリポジトリの名前を `jtBrickTiles`（小文字は `jtbricktiles`）に変えました。この記録のこれより前の部分と `records/migration/` は、当時の名前のまま残します。
+  - MakeCodeの拡張機能は `pxt-jtbricktiles`、`hi` の返答は `jtBrickTiles-uart 4 V2` の形です。プロトコルバージョンは4のままです。
+  - USBでは新しい名前だけを受け付け、古い名前のプログラムには、作り直すよう案内します。Bluetoothではhexを作り直すまで両方の名前を受け付けます。
+  - 各PCを移すための `scripts/rename-from-jtscratch.sh` を作りました。
+- **確認**：VM（245件）・s3h（193件とPythonの25件）・scratch-desktop（2件）のテストと、変更したVMのファイルのESLintが通りました。拡張機能はMakeCode v9でコンパイルでき、
+  「無線」ありでのV1の残りは8668バイトです。jtBrickTilesの回帰テストは56件中55件が通りました。残りの1件（小文字の別名）は、アドオンのフォルダー名がまだ
+  `jtScratch` のため失敗し、新しい名前のフォルダーへのコピーでは通りました。移行のスクリプトは模擬のリポジトリで確かめました。実機とGitHubでは未確認です。
+- **名前の調査**：GitHub・npm・Web検索では、同じ名前のソフトウェアは見つかりませんでした。商標はユーザーが確認済みです。
+- **開いているworkspaceのファイル名の変更**：VS Codeで開いている `*.code-workspace` の名前を変えたところ、ウィンドウが再起動し、実行中のテストが止まりました。

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the selected editor workspaces and optionally link the GUI to Desktop.
-addon_name="jtScratch"
+addon_name="jtBrickTiles"
 addon_dir="$ETROBO_ADDON/$addon_name"
 unset build_mode skip_gui link_desktop
 
@@ -32,15 +32,15 @@ fi
 editor_dir="$addon_dir/repos/scratch-editor"
 desktop_dir="$addon_dir/repos/scratch-desktop"
 if [ ! -f "$editor_dir/package.json" ] || [ ! -f "$editor_dir/packages/scratch-gui/package.json" ]; then
-    echo "Error: scratch-editor repository not found. Run jtScratch install first." >&2
+    echo "Error: scratch-editor repository not found. Run jtBrickTiles install first." >&2
     exit 1
 fi
 if [ ! -f "$editor_dir/node_modules/.bin/webpack.cmd" ]; then
-    echo "Error: Windows scratch-editor dependencies are missing. Run jtScratch install first." >&2
+    echo "Error: Windows scratch-editor dependencies are missing. Run jtBrickTiles install first." >&2
     exit 1
 fi
 if [ -n "$link_desktop" ] && [ ! -f "$desktop_dir/package.json" ]; then
-    echo "Error: scratch-desktop repository not found. Run jtScratch install first." >&2
+    echo "Error: scratch-desktop repository not found. Run jtBrickTiles install first." >&2
     exit 1
 fi
 if [ ! -f "$addon_dir/scripts/windows-npm.sh" ]; then

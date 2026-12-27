@@ -1,23 +1,23 @@
-# jtScratch
-etrobo environment addon for jtScratch and jtS3H.
+# jtBrickTiles
+etrobo environment addon for jtBrickTiles and jtS3H.
 
 ## Install repositories
 
-Run `jtScratch install [<absolute path to jtScratchRepos>]`. If the path is
+Run `jtBrickTiles install [<absolute path to jtBrickTilesRepos>]`. If the path is
 omitted, the location that `repos` already points to is used, or
-`$ETROBO_USERPROFILE/jtScratchRepos` when there is no link yet. To use a
+`$ETROBO_USERPROFILE/jtBrickTilesRepos` when there is no link yet. To use a
 different location later, see [Switch the repository location](#switch-the-repository-location). The
 addon exposes that directory at `repos` through a symbolic link, so the
 filesystem containing the addon must support symbolic links (for example,
 NTFS).
 
 The installer clones `scratch-editor`, `scratch-desktop`, `s3h`, and then
-`pxt-jtscratch` (the MakeCode extension for micro:bit) when
+`pxt-jtbricktiles` (the MakeCode extension for micro:bit) when
 their directories do not already exist. Existing Git repositories are reused
 without cloning, and the installer runs `npm install` for all of them except
-`pxt-jtscratch`, which has no npm dependencies, including existing checkouts.
+`pxt-jtbricktiles`, which has no npm dependencies, including existing checkouts.
 Activation requires all four repositories, so after updating from a version
-without `pxt-jtscratch`, run `jtScratch install` once. On Windows this uses
+without `pxt-jtbricktiles`, run `jtBrickTiles install` once. On Windows this uses
 Windows npm after installing Windows Node.js; the repository location must be
 on a Windows drive, not the WSL filesystem. Windows npm runs lifecycle scripts
 sequentially (`--foreground-scripts`) to avoid races in native package caches;
@@ -60,7 +60,7 @@ other applications, so keep it). In WSL, the installer also installs nvm-windows
 through winget and activates the Node.js version from `.nvmrc` for Windows-side
 debugging. Logs are written separately to `logs/install_scratch-editor.log`,
 `logs/install_scratch-desktop.log`, `logs/install_s3h.log`,
-`logs/install_pxt-jtscratch.log`, and `logs/windows-node.log`.
+`logs/install_pxt-jtbricktiles.log`, and `logs/windows-node.log`.
 
 Only when `ETROBO_OS=win`, the installer invokes s3h's external application
 installer after preparing dependencies. This may download applications and
@@ -69,24 +69,24 @@ See the [s3h README](repos/s3h/README.md) for its packages, verification,
 disk-space requirements, update procedure, and license considerations.
 Other operating systems do not install these applications.
 
-`jtScratch install --no-clone` prepares available tools and existing
+`jtBrickTiles install --no-clone` prepares available tools and existing
 repositories without cloning missing ones. If repositories or `.nvmrc` are
-missing, it asks you to run `jtScratch install` with the repository location.
+missing, it asks you to run `jtBrickTiles install` with the repository location.
 When the Node.js version cannot be determined, Node.js and npm dependencies
-are not installed. Missing s3h or pxt-jtscratch also makes the installation incomplete. Activation
+are not installed. Missing s3h or pxt-jtbricktiles also makes the installation incomplete. Activation
 runs the installer (with `--no-clone` for managed activation) when any of the
 four repositories is missing.
 An existing `repos` link is used when no location is
 specified; an incomplete setup does not create a new link.
 
-Opening `jtScratch.code-workspace` includes the jtScratch, scratch-editor,
+Opening `jtBrickTiles.code-workspace` includes the jtBrickTiles, scratch-editor,
 scratch-desktop, and s3h folders, starts an integrated terminal, and runs
-`jtScratch activate`. This activates the Node.js version specified by
+`jtBrickTiles activate`. This activates the Node.js version specified by
 `scratch-editor/.nvmrc` with nvm on WSL and nvm-windows. If the Windows
-version is not installed, it runs `jtScratch install --no-clone` to prepare it.
-Activation through `addonman open jtScratch shell` or `terminal` also uses
-`--no-clone`; directly running `jtScratch activate` allows cloning. It then
-leaves an interactive shell open in the jtScratch addon directory. VS Code may
+version is not installed, it runs `jtBrickTiles install --no-clone` to prepare it.
+Activation through `addonman open jtBrickTiles shell` or `terminal` also uses
+`--no-clone`; directly running `jtBrickTiles activate` allows cloning. It then
+leaves an interactive shell open in the jtBrickTiles addon directory. VS Code may
 ask permission to run the automatic workspace task the first time.
 Once dependencies are installed, select the workspace TypeScript version when
 VS Code prompts you, or use `TypeScript: Select TypeScript Version` and choose
@@ -95,14 +95,14 @@ scratch-editor installation.
 If repositories or `.nvmrc` are missing, managed activation still opens the
 addon shell and sets its activation marker, but the required Node.js version
 cannot be activated until its version file is available.
-The lowercase command `jtscratch` is also available as an alias for
-`jtScratch`.
+The lowercase command `jtbricktiles` is also available as an alias for
+`jtBrickTiles`.
 
 On Windows, activation also checks the Node.js version last used to prepare
 and build the current editor and Desktop repositories. If the record is
 missing or the required version changes, activation runs `install --no-clone`
 when necessary, then runs Windows `npm rebuild --foreground-scripts` for both
-repositories and `jtScratch build desktop --refresh`. The record is saved only
+repositories and `jtBrickTiles build desktop --refresh`. The record is saved only
 after all steps succeed; a failure stops activation and the next attempt
 retries. Incomplete managed installations still open the shell without building.
 
@@ -112,7 +112,7 @@ outputs and logs. It does not delete `node_modules`, but `npm install` and
 `npm rebuild` can overwrite manual changes inside it. Avoid relying on such
 changes. The update does not fetch or merge repository changes, and does not
 rebuild jtS3H. Source changes without a Node.js version change do not trigger
-this update; run `jtScratch build dist` when a new distribution is needed.
+this update; run `jtBrickTiles build dist` when a new distribution is needed.
 
 ### Certificate errors on the campus network
 
@@ -125,15 +125,35 @@ The campus network's UTM inspects HTTPS traffic, so commands such as
    extension.
 3. Run `sudo update-ca-certificates`, and retry the failed command.
 
+## Move from jtScratch
+
+This addon was called jtScratch until December 2026. On a PC installed under the old
+name, stop every `start` and `build`, commit and push your work, and then run:
+
+```sh
+jtScratch repos pull jtScratch
+bash "$ETROBO_ADDON/jtScratch/scripts/rename-from-jtscratch.sh"
+```
+
+After the first command, `jtScratch` itself no longer works until the second one has
+finished. The second command renames the addon directory, its command link, and the clone of
+`pxt-jtscratch`, and makes the branches and remotes follow the new names on GitHub. It accesses the
+network, but does not change the files in the repositories, and can be run again if it stops
+halfway. Close VS Code and the terminal afterwards, and run `addonman open jtBrickTiles`
+in a new terminal. The directory that holds the repositories keeps its name.
+
+MakeCode programs that use the old `pxt-jtscratch` extension cannot connect through USB
+any more. Make them again with `pxt-jtbricktiles`.
+
 ## Update repositories
 
 ```sh
-jtScratch repos pull [editor|desktop|s3h|pxt|jtScratch ...]
-jtScratch repos push [editor|desktop|s3h|pxt|jtScratch ...]
+jtBrickTiles repos pull [editor|desktop|s3h|pxt|jtBrickTiles ...]
+jtBrickTiles repos push [editor|desktop|s3h|pxt|jtBrickTiles ...]
 ```
 
 These commands update or publish scratch-editor (`editor`), scratch-desktop
-(`desktop`), s3h, pxt-jtscratch (`pxt`), and this addon itself (`jtScratch`,
+(`desktop`), s3h, pxt-jtbricktiles (`pxt`), and this addon itself (`jtBrickTiles`,
 including `records/`) with fast-forward only; without a target they handle all five, with the addon
 last because pulling it may replace the running scripts. `pull` runs
 `git pull --ff-only` on the current branch. For scratch-editor,
@@ -149,13 +169,13 @@ network, and `push` publishes commits to the remote.
 ## Switch the repository location
 
 ```sh
-jtScratch repos switch [--force-clean] </absolute/path/to/jtScratchRepos>
+jtBrickTiles repos switch [--force-clean] </absolute/path/to/jtBrickTilesRepos>
 ```
 
-This is the same as `jtScratch install <path>` with a path other than the
+This is the same as `jtBrickTiles install <path>` with a path other than the
 current one. It does not move anything: it prepares the new location (cloning
 missing repositories and updating existing ones with `git pull --ff-only` on
-their current branch, which an ordinary `jtScratch install` does not do), installs the
+their current branch, which an ordinary `jtBrickTiles install` does not do), installs the
 dependencies there, and finally switches the `repos` link. If anything fails
 before that, the old location stays in use and the same command resumes.
 
@@ -163,7 +183,7 @@ before that, the old location stays in use and the same command resumes.
   uncommitted changes, unpushed commits, stashes, or an unfinished Git
   operation, or while a `build` or `start` is running. Commit and push first.
 - With `--force-clean`, existing `scratch-editor`, `scratch-desktop`, `s3h`, and
-  `pxt-jtscratch` in the new location are permanently deleted **without checking for unsaved
+  `pxt-jtbricktiles` in the new location are permanently deleted **without checking for unsaved
   work**, and cloned again. Other files there are kept. The location in use is
   never deleted and is still checked for unsaved work.
 - It asks for confirmation, so it needs a terminal; `--no-clone` cannot switch.
@@ -172,20 +192,20 @@ before that, the old location stays in use and the same command resumes.
   the new one.
 - After switching, it activates the new location and leaves you in the activated
   shell; on Windows this rebuilds Desktop. If the activation fails, the switch
-  remains in effect; run `jtScratch activate` to retry. Reopen the VS Code
+  remains in effect; run `jtBrickTiles activate` to retry. Reopen the VS Code
   window afterwards.
-- The old location is not deleted, and build outputs are not copied. Run `jtScratch build dist` if you need the distribution,
-  and delete the old location with `jtScratch repos delete` after checking the
+- The old location is not deleted, and build outputs are not copied. Run `jtBrickTiles build dist` if you need the distribution,
+  and delete the old location with `jtBrickTiles repos delete` after checking the
   new one.
 
 ## Delete an old repository location
 
 ```sh
-jtScratch repos delete </absolute/path/to/jtScratchRepos>
+jtBrickTiles repos delete </absolute/path/to/jtBrickTilesRepos>
 ```
 
 After confirmation, this permanently deletes `scratch-editor`,
-`scratch-desktop`, `s3h`, and `pxt-jtscratch` in that location, including build outputs and
+`scratch-desktop`, `s3h`, and `pxt-jtbricktiles` in that location, including build outputs and
 files ignored by Git. Other files there are kept, and the directory itself is
 removed only when it becomes empty. The command stops without deleting
 anything when:
@@ -206,13 +226,13 @@ be checked for unsaved work, so the confirmation lists it with a warning.
 The following commands run with Windows Node.js from an activated etrobo shell:
 
 ```sh
-jtScratch build [editor] [--rebuild|--refresh]
-jtScratch build desktop [--refresh]
-jtScratch build s3h
-jtScratch build dist
-jtScratch start [editor] [--rebuild|--refresh]
-jtScratch start s3h
-jtScratch start desktop
+jtBrickTiles build [editor] [--rebuild|--refresh]
+jtBrickTiles build desktop [--refresh]
+jtBrickTiles build s3h
+jtBrickTiles build dist
+jtBrickTiles start [editor] [--rebuild|--refresh]
+jtBrickTiles start s3h
+jtBrickTiles start desktop
 ```
 
 `build editor` builds the GUI without checking or building VM or other
@@ -244,7 +264,7 @@ stop before building and leave it unchanged; close it and try again. They produc
 an installer. s3h owns validation and assembly of its applications and their
 licenses; see the [s3h README](repos/s3h/README.md) for details. The output is
 for your own use; before sharing it, see [License](#license). If the Electron executable required by `start s3h` is missing,
-run `jtScratch install` to prepare it. Desktop packaging invokes
+run `jtBrickTiles install` to prepare it. Desktop packaging invokes
 electron-builder's native dependency rebuild and may modify its dependencies.
 s3h uses the same electron-builder version, outputs an unpacked directory
 without ASAR, and may also rebuild and modify native dependencies.
@@ -265,7 +285,7 @@ Reuse an existing editor tab rather than opening duplicate sessions.
 Editor and Desktop use TCP port 8601 by
 default; `PORT` can override it. s3h uses port 5963. A port conflict aborts
 startup unless you confirm stopping the displayed listening processes. Starting
-an already-running jtScratch target also asks before stopping and replacing
+an already-running jtBrickTiles target also asks before stopping and replacing
 it, when the existing start can be safely identified. Otherwise startup aborts.
 These confirmations require an interactive terminal; builds in progress are
 not stopped. Stopping another application can lose unsaved work. A port conflict
@@ -336,22 +356,22 @@ the default heap, about 2 GB on an 8 GB machine, and stop the server with
 environment, it is used instead. During a build, VS Code may mistake a temporarily unresponsive
 WSL environment for a hang, which can cause the build to fail. If a build
 fails this way, run it from an etrobo shell started in shell mode, or from the
-addon terminal opened with `addonman open jtScratch terminal`, instead of
+addon terminal opened with `addonman open jtBrickTiles terminal`, instead of
 using the VS Code integrated terminal.
 
 ## License
 
-jtScratch is licensed under the MIT License; see [LICENSE](LICENSE). The
+jtBrickTiles is licensed under the MIT License; see [LICENSE](LICENSE). The
 repositories and applications it installs have their own licenses:
 
 - scratch-editor and scratch-desktop: AGPL-3.0, as modified by jtLab (see
   `NOTICE.md` in each repository)
-- s3h and pxt-jtscratch: MIT License
+- s3h and pxt-jtbricktiles: MIT License
 - WiFiManager and ffplay, downloaded for s3h: MIT License and GPL v3
 
 The built output, such as `jtS3H-win32-x64`, is meant for use on the computer
 of the person who built it. Before giving it to others, you must meet the
 licenses' requirements, such as providing the corresponding source code, and
 follow the Scratch trademark policy; the build does not prepare what is needed
-for that. Instead, we recommend that each person installs jtScratch and builds
+for that. Instead, we recommend that each person installs jtBrickTiles and builds
 their own copy.

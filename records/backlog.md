@@ -1,13 +1,15 @@
-# jtScratch バックログ
+# jtBrickTiles バックログ
 
 未検証の事項、未実装の要素、見直しの候補など、これから実施することを記録します。
 対応した事項は [worklog.md](worklog.md) に対処の内容を記録し、この一覧から外します。
 新しい項目は内容に合う見出しの下に加えます。項目がなくなっても、見出しは残します。
 合う見出しがない場合は、ユーザーに確認してから追加します。
 
-## jtScratch（環境・コマンド）
+## jtBrickTiles（環境・コマンド）
 
 ## ビルド・配布・依存関係
+
+- **pxt-jtbricktilesの定期実行の確認**：`check.yml` の毎週月曜9時17分ごろの実行が、2026-12-28に初めて動いたかを、GitHubの「Actions」で見る。
 
 ## Bluetooth（s3h）
 
@@ -22,7 +24,7 @@
   - 原因は、UARTの送り出しが20バイトごとに相手の確認を待つindicationであることとみている（GATT版の値は確認を待たない通知で届く）。
     2026-12-23〜24に安定していた理由は分からない。s3hで同時に送る行を4つに絞る案は、効果がはっきりせず取り消した。
   - 当面は、V2をBluetoothで使うときはGATT版を勧める。UART版は、手順2のUSBシリアルを主に使う（USBシリアルにはこの問題はないとみている）。
-  - 対処の候補（進め方の手順5で決める）：indicationではなく通知で送る独自のBluetoothのサービスをC++で作る。`pxt-jtscratch` は `bluetooth` に
+  - 対処の候補（進め方の手順5で決める）：indicationではなく通知で送る独自のBluetoothのサービスをC++で作る。`pxt-jtbricktiles` は `bluetooth` に
     依存させないため、置き場所は固定のhexの側か別の拡張機能にする。作り込む前に、小さな試作で止まらなくなるかを確かめる
     （MakeCodeの拡張機能にC++を入れるため、V1への対応、固定のhexを作る版（V2はv7・V1はv4）でのコンパイル、手順6のWeb Bluetoothからの
     使い方も合わせて検討する）。作らない場合は、Bluetoothでの利用をGATT版に任せる。
@@ -92,12 +94,12 @@
    - 【決定】運用の制約条件：editorをhttpsの公開サーバーで配信し、各端末からそこにアクセスできること
    - 【決定】運用の制約条件：Web Bluetooth（`DefaultWebBluetoothGuardSetting`）、Web Serial（`DefaultSerialGuardSetting`）、
      Bluetooth自体がポリシーで禁止されていないこと
-   - 【決定】micro:bitは、ヘルパーなしで動かす。今のmicro:bitのプログラム（`jtscratch-gatt`・`jtscratch-uart`）はペアリング不要（`pxt.json` の `"open": 1`）で、
+   - 【決定】micro:bitは、ヘルパーなしで動かす。今のmicro:bitのプログラム（`jtbricktiles-gatt`・`jtbricktiles-uart`）はペアリング不要（`pxt.json` の `"open": 1`）で、
      Web BluetoothでGATT版・UART版とも接続できる見込み。Tello（UDP）、PC間のMesh、Wi-Fiの切り替えはブラウザだけでは実現できず、引き続きs3hが担う（技術的要素1）
    - 【決定】Web BluetoothとWeb Serialは安全なコンテキスト（httpsかlocalhost）でしか使えないため、https（公開サーバー）での配信を前提とする。
-     開発中の `jtScratch start` のeditor（localhost）も安全なコンテキストのため、そのまま試せる
-   - 【決定】GitHubでオープンに公開するシステムとして、editorをGitHub Pagesで配信する（jtScratchのeditorはまだ配信していない）。
-     大元から引き継いだGitHub Pagesへのワークフロー（`deploy-playground-preview.yml`、`ci.yml` の配信のジョブ。後者はフォークでは動かない条件になっている）を
+     開発中の `jtBrickTiles start` のeditor（localhost）も安全なコンテキストのため、そのまま試せる
+   - 【決定】GitHubでオープンに公開するシステムとして、editorをGitHub Pagesで配信する（jtBrickTilesのeditorはまだ配信していない）。
+     大元から引き継いだGitHub Pagesへのワークフロー（`deploy-playground-preview.yml`、`ci.yml` の配信のジョブ。後者は、フォークでもActionsを有効にするとプッシュのたびに動く条件になっている。2026-12-27に訂正）を
      参考に、jtLab用の新しいワークフローのファイルとして整備する。大元のワークフローのファイルは変更しない（大元の更新を取り込むときの衝突を避けるため）。
      実運用でどこから配信するかは別に決める
    - 【決定】接続のたびに、ブラウザのデバイス選択の画面でmicro:bitを選ぶ必要がある（クリックからしか始められない）ことは、受け入れる。
@@ -123,7 +125,7 @@
      s3hで扱う必要があるのは、Scratch Desktop（配布物）で使う場合（Electronでは、Web Serialにscratch-desktopの変更が要るため）
    - 【決定】フリーメッセージは、MakeCodeの拡張機能として配る。「Scratchへメッセージを送る」「Scratchからメッセージを受け取ったとき」などのブロックを持ち、
      micro:bit側のプログラムは使う人がMakeCodeで自由に書く。USBシリアルで通信し、Bluetoothを使わないため、MakeCodeの「無線」と一緒に使える
-   - 【決定】MakeCodeの拡張機能は、フリーメッセージに加えて今の命令（表示・センサーなど、`microbit/jtscratch-uart` の命令）の実行も持つ。
+   - 【決定】MakeCodeの拡張機能は、フリーメッセージに加えて今の命令（表示・センサーなど、`microbit/jtbricktiles-uart` の命令）の実行も持つ。
      命令の形式は経路によらず同じため、USBシリアルでも今のUART版のブロックがすべて使える
    - 【決定】命令を実行するコードは拡張機能の1か所にだけ書き、Bluetoothの固定のhexもその拡張機能を取り込んで作る
      （hexは取り込んだ拡張機能を内包する）。固定のhex側に残すのはBluetoothの通信の部分だけにする
@@ -148,23 +150,30 @@
    - 【要実機確認】教室のWi-FiやTelloと重なる周波数帯を避ける。Wi-Fiのチャンネル1・6・11が2.4GHz帯の大部分を占める
 
 ## 作業と方針
-1. jtScratchレポジトリはこのシステム全体を統合するもので、s3hはそのヘルパーである。その責務に基いてAGENTS.mdについてもそれぞれに分割したい。
-2. README.mdについては日本語化し、内容についても、開発者向けの内容と利用者向けの内容とに整理しつつjtScratchレポジトリとs3hレポジトリの責務に応じて分割したい
+1. jtBrickTilesレポジトリはこのシステム全体を統合するもので、s3hはそのヘルパーである。その責務に基いてAGENTS.mdについてもそれぞれに分割したい。
+2. README.mdについては日本語化し、内容についても、開発者向けの内容と利用者向けの内容とに整理しつつjtBrickTilesレポジトリとs3hレポジトリの責務に応じて分割したい
 3. 進め方については開発者とエージェントが慎重に対話をしながら構築していきたい。
+4. 【決定】`jtScratch` という名前を、リポジトリ名を含めてすべて `jtBrickTiles` に変える（商標ガイドラインに合わせるため。コードの変更はworklogの2026-12-27）。残りの作業：
+   - GitHubのリポジトリ2つ（`jtScratch`・`pxt-jtscratch`）と、scratch-editor・scratch-desktopのブランチ `jtScratch-desktop` の名前の変更（ユーザーが行う）。
+     古いURLは転送されるが、古い名前のリポジトリを新しく作ると転送が切れる
+   - 各PCの移行（READMEの「Move from jtScratch」）と、移行後のV1・V2の実機でのUSBとBluetoothの接続の確認
+   - Bluetoothのhexの返答（`jtScratch-uart 1`）は、手順5でhexを作り直すときに `jtBrickTiles-uart` にする。それまでscratch-editorは両方の名前を受け付ける
+   - Desktop版に残る「Scratch」の名前とロゴ（タイトル、`Scratch Desktop.exe` など）の扱いを決める
+   - 名前が長すぎて困る場合は、ユーザーに確認したうえで略称 `jtBTs` を使ってよい
 
 ## 実現に向けた進め方
 各手順の終わりに、テストと実機での確認を行い、結果をユーザーに示してから次へ進む。手順の中の細かい順番は、取りかかるときに対話で決める。
 
 1. MakeCodeの拡張機能（技術的要素3）
    - 命令の実行（今の `main.ts` の命令の部分）、フリーメッセージ、命令を受け付けるかの切り替え、USBシリアルでの送受信を持つ拡張機能を作る
-   - 拡張機能は新しいリポジトリ `jtLabHIU/pxt-jtscratch` に置く（MakeCodeはリポジトリの直下の `pxt.json` で拡張機能を取り込むため）。
+   - 拡張機能は新しいリポジトリ `jtLabHIU/pxt-jtbricktiles` に置く（MakeCodeはリポジトリの直下の `pxt.json` で拡張機能を取り込むため）。
      リポジトリは作成済みで、最小限のファイルを置いてある（worklogの2026-12-25）
    - 拡張機能は `bluetooth` に依存させない（取り込んだプログラムで「無線」を使えるようにするため）
-   - Bluetoothの固定のhexは `microbit/jtscratch-uart` のプロジェクトで、版を固定してこの拡張機能を取り込んで作る（手順5）。
+   - Bluetoothの固定のhexは `microbit/jtbricktiles-uart` のプロジェクトで、版を固定してこの拡張機能を取り込んで作る（手順5）。
      拡張機能のコードは、固定のhexを作るMakeCodeの版（V2はv7、V1はv4）でもコンパイルできるようにする
    - 命令を実行する部分と1行を送る部分を分け、送る経路をあとから足せるようにする
    - 【決定】進める順番：(1) 命令の実行とUSBシリアルの送受信（V2の実機で確認）、(2) フリーメッセージ、(3) 命令を受け付けるかの切り替え、
-     (4) V1への対応と制約の確認、(5) jtScratchへの組み込み（`install`・`repos` の対象に加える）
+     (4) V1への対応と制約の確認、(5) jtBrickTilesへの組み込み（`install`・`repos` の対象に加える）
      - (1)〜(5)は済み（worklogの2026-12-25〜2026-12-27）
      - (4)のV1用の容量：【決定】V1では「無線」との併用を必須とし、音は鳴らなくてよい。音の命令はブロック「Scratchから音を鳴らせるようにする」を
        置いたときだけ取り込み、置かないときは `?sound off` を返す。通信の開始とメッセージの送り返しだけのプログラムで「無線」と併用したときの残りは、
@@ -194,18 +203,35 @@
    - 共通の部分（`Portal`・`HelperPortal`（s3h経由）・`SerialPortal`・`UartLines`・`CommandQueue`）は作ってある（worklogの2026-12-25・27）。
      (4)で拡張機能から使うとき：V1・V2は `connect` の返答の `version` で決める。イベント `s …`（起動の知らせ）が来たら、タッチなどの監視を頼み直す
    - UART版の拡張機能にWeb Serialの経路を加える。メッセージのブロックでは、
-     印字できるASCII以外の文字を1文字ずつ `?` に置き換えてから送る。模擬の `navigator.serial` のテストと、手順1の拡張機能を書き込んだ実機（`jtScratch start` のlocalhost）で確かめる
+     印字できるASCII以外の文字を1文字ずつ `?` に置き換えてから送る。模擬の `navigator.serial` のテストと、手順1の拡張機能を書き込んだ実機（`jtBrickTiles start` のlocalhost）で確かめる
    - 【決定】作り方：
      - 接続のブロック `USBでmicro:bit [名前] に接続する` を足す（s3h経由のブロックと作品はそのまま）。許可済みの1台だけなら選択画面を出さず、
        初めてのときや、空欄で2台以上あるときは選択画面を出す。名前があれば許可済みの中から探す。選択画面はクリックやキーを押してから約5秒以内にしか出せない。
      - 返答が来なければ同じIDで送り直す。イベントとメッセージは一方通行なので、失われる割合を実機で測ってから対策を決める。
      - メッセージのブロックは「送る」「受け取ったとき」「受け取ったメッセージ」の3つ。半角の英数字と記号以外は `?` にする。
      - V1でも、明るさセンサー、50文字までの表示、イベントを使えるようにする。コンパスと端子のタッチも、実機で確かめて使えるようにした。
-   - 進める順番：(1) `pxt-jtscratch` への追加（済み）、(2) ブロックのクリックから選択画面が出るかの確認（済み）、(3) USBの経路と模擬の `navigator.serial` によるテスト（済み）、
+   - 進める順番：(1) `pxt-jtbricktiles` への追加（済み）、(2) ブロックのクリックから選択画面が出るかの確認（済み）、(3) USBの経路と模擬の `navigator.serial` によるテスト（済み）、
      (4) 接続とメッセージのブロックと、文字の欠けを見つけるチェックサム（済み）、(5) V1・V2の実機での通し確認（済み）
 3. GitHub Pagesでの配信（技術的要素2）
    - jtLab用のワークフローを作り、editorを配信する（作業のときにワークフローの仕組みを説明しながら進める）
    - ChromeBookから、手順2のWeb Serialを試す
+   - 調査の結果（2026-12-27。設定・コードの変更と、実際のビルドはしていない）
+     - scratch-editorのActionsは一度も動いていない（実行0件）。有効にすると大元のワークフロー10個が対象になり、
+       プッシュで `ci.yml`（ビルド・テスト・`gh-pages` ブランチへの配信）と `gha-debug.yml` が動く
+     - 【検討中】案：ワークフローをjtBrickTilesのリポジトリに置き、scratch-editorの `jtBrickTiles-desktop` を取り出してビルドし、手動の実行で配信する。
+       scratch-editorのActionsは有効にしない。URLは `https://jtlabhiu.github.io/jtBrickTiles/` になる
+     - 【検討中】案：最初のページに、大元の改変版でScratch財団とは関係がないこと、ライセンス、配信したコミットのソースへのリンクを書く（AGPLの第13条への対応）。
+       editorの題名（`Scratch 3.0 GUI`）とロゴの扱いも決める
+     - 【検討中】名前とロゴ：Scratchの[商標ガイドライン](https://mitscratch.freshdesk.com/en/support/solutions/articles/4000232107-scratch-trademark-guidelines)
+       （2026-09-14更新）は、許可なく製品・アプリ・組織・ドメインなどの名前に `Scratch` を使うことと、改変版のアイコンやブランドにロゴやネコを使うことを禁じている
+       （非公式ツールの名前の悪い例に `ScratchPro` がある）。`jtScratch` という名前も当てはまるとみられる。改変版には、独立したものであることを示す、見える位置の短い注記が要る。
+       「オープンソースのScratchエディターを基にしている」という説明は許可なく書ける。許可の問い合わせ先は trademarks@scratch.org
+     - 参考にする例：TurboWarpとPenguinModは、`Scratch` を含まない独自の名前をアプリの表示名にし（`src/lib/brand.js` の `APP_NAME`）、editorのページに
+       「Scratch・Scratchチーム・Scratch財団とは関係がない」という注記を置く。最初のスプライトもネコから独自の絵（だんご、ペンギン）に替えている。
+       PenguinModは、GitHub Pagesへの公式のアクション（`upload-pages-artifact`・`deploy-pages`）で、`webpack` の `build/` を配信している
+     - VMは起動時に `ws://localhost:5963` へ接続し、失敗すると約1秒ごとに繰り返す（`src/io/helper.js`）。s3hは公開ページからの接続を `Origin` で断るため、
+       公開ページでは接続を試みないようにする変更が要る。Chromeがローカルネットワークの許可を求める画面を出すかは、実機で確かめる
+     - 容量の見込み：不要なページとソースマップを除いて約100MB（Pagesの上限は1GB）。`gui.js` は圧縮して約6MB。公開リポジトリの標準のランナーは無料
 4. 複数台の無線の実機確認（技術的要素4の要実機確認）
    - MakeCodeのプログラムで周波数帯・送信出力・送信の間隔を設定し、手順1・2・3の組み合わせで動かして確かめる
 5. 固定のhexの作り直し（技術的要素3）
@@ -218,7 +244,7 @@
    - UART版、GATT版の順にWeb Bluetoothの経路を加える。模擬の `navigator.bluetooth` のテストと、localhost・GitHub Pages・ChromeBookでの実機で確かめる
    - 再読み込みの後につなぎ直せるか（技術的要素2の要実機確認）を確かめる
 7. 文書の整理（「作業と方針」の1と2、技術的要素2のAGENTS.mdの見直し）
-   - 実装にあわせてAGENTS.mdの責務の記述を見直し、jtScratchとs3hに分ける。READMEを日本語化し、開発者向けと利用者向けに整理して分ける（文案はユーザーに確認する）
+   - 実装にあわせてAGENTS.mdの責務の記述を見直し、jtBrickTilesとs3hに分ける。READMEを日本語化し、開発者向けと利用者向けに整理して分ける（文案はユーザーに確認する）
 8. scratch-editorのjtLabのファイルのESLintの是正（急がない）
    - 2026-12-24の時点で、VMのESLintのエラーは大元のファイルでは0件、jtLabのファイルでは618件（`scratch3_jttello` 511、`scratch3_jtmesh` 99、
      `scratch3_jthttp` 8）。VMの `npm test` は最初に `npm run lint` を実行するため、これらのエラーだけが原因で失敗する

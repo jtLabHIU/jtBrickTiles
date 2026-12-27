@@ -14,7 +14,7 @@ param (
     [switch]$SwitchOnly
 )
 
-$addon_name = "jtScratch"
+$addon_name = "jtBrickTiles"
 $script_name = "setup-windows-node.ps1"
 
 # Stop on PowerShell errors so the catch block can report setup failures.
@@ -58,7 +58,7 @@ try {
     # Install nvm-windows with winget when installation is allowed and nvm is missing.
     if ([string]::IsNullOrWhiteSpace($nvmPath)) {
         if ($SwitchOnly) {
-            throw 'nvm-windows is not installed. Run jtScratch install first.'
+            throw 'nvm-windows is not installed. Run jtBrickTiles install first.'
         }
 
         $wingetCommand = Get-Command 'winget.exe' -ErrorAction SilentlyContinue |
@@ -99,7 +99,7 @@ try {
     # Install the requested version unless SwitchOnly requires it to already exist.
     if (-not $nodeVersionIsInstalled) {
         if ($SwitchOnly) {
-            throw "Node.js $NodeVersion is not installed on Windows. Run jtScratch install first."
+            throw "Node.js $NodeVersion is not installed on Windows. Run jtBrickTiles install first."
         }
 
         & $nvmPath install $NodeVersion

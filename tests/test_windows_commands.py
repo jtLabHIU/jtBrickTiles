@@ -18,10 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class WindowsCommandsTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix="jtScratch test ")
+        self.temporary = tempfile.TemporaryDirectory(prefix="jtBrickTiles test ")
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
-        self.addon = self.root / "jtScratch"
+        self.addon = self.root / "jtBrickTiles"
         self.scripts = self.addon / "scripts"
         self.scripts.mkdir(parents=True)
         for name in ("build", "build-editor.sh", "start", "operation-locks.sh",
@@ -318,7 +318,7 @@ class WindowsCommandsTests(unittest.TestCase):
              "$s.Start(); [Console]::Write($s.LocalEndpoint.Port); $s.Stop()"],
             text=True,
         ).strip()
-        with tempfile.TemporaryDirectory(prefix="jtScratch ctrl-c ", dir=temporary_parent) as temporary:
+        with tempfile.TemporaryDirectory(prefix="jtBrickTiles ctrl-c ", dir=temporary_parent) as temporary:
             root = Path(temporary)
             workspace = root / "gui"
             workspace.mkdir()
@@ -326,9 +326,9 @@ class WindowsCommandsTests(unittest.TestCase):
             (workspace / "package.json").write_text(json.dumps({
                 "name": "@scratch/scratch-gui",
                 "version": "1.0.0",
-                "scripts": {"start": "node jtScratch-stop-test.js"},
+                "scripts": {"start": "node jtBrickTiles-stop-test.js"},
             }))
-            (workspace / "jtScratch-stop-test.js").write_text(
+            (workspace / "jtBrickTiles-stop-test.js").write_text(
                 "require('net').createServer().listen(Number(process.env.PORT), '::', "
                 "() => console.log('TEST_LISTENER_PID=' + process.pid));\n"
             )
@@ -396,7 +396,7 @@ class WindowsCommandsTests(unittest.TestCase):
                     command = (
                         f"$p = Get-CimInstance Win32_Process -Filter 'ProcessId = {listener_pid}'; "
                         "if ($null -ne $p -and $p.CommandLine -and "
-                        "$p.CommandLine.Contains('jtScratch-stop-test.js')) { Stop-Process -Id $p.ProcessId }"
+                        "$p.CommandLine.Contains('jtBrickTiles-stop-test.js')) { Stop-Process -Id $p.ProcessId }"
                     )
                     subprocess.run(["powershell.exe", "-NoProfile", "-Command", command], timeout=15, check=True)
 
@@ -480,7 +480,7 @@ class WindowsCommandsTests(unittest.TestCase):
         (s3h / "node_modules/electron/dist/electron.exe").unlink()
         result = self.run_command("start", "s3h")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Run jtScratch install first", result.stderr)
+        self.assertIn("Run jtBrickTiles install first", result.stderr)
         self.assertNotIn("-Action s3h-start", (self.root / "calls").read_text())
 
         (self.root / "calls").unlink()
@@ -547,8 +547,8 @@ class WindowsCommandsTests(unittest.TestCase):
             self.assertIn("stop it with Ctrl+C in its terminal", result.stderr)
             result = self.run_command("build", "editor")
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("editor is already being built or run by another jtScratch command", result.stderr)
-            self.assertIn('press Ctrl+C in the terminal running "jtScratch start editor"', result.stderr)
+            self.assertIn("editor is already being built or run by another jtBrickTiles command", result.stderr)
+            self.assertIn('press Ctrl+C in the terminal running "jtBrickTiles start editor"', result.stderr)
             result = self.run_command("start", "s3h")
             self.assertEqual(result.returncode, 0, result.stderr)
         finally:
@@ -696,7 +696,7 @@ class WindowsCommandsTests(unittest.TestCase):
             "Add-Content -LiteralPath \"$env:WATCH_LOG-args\" -Value ($ArgumentList -join ' '); "
             "$p = [pscustomobject]@{Id=123; HasExited=$false}; "
             "$p | Add-Member -MemberType ScriptMethod -Name Refresh -Value {}; return $p }; "
-            "& $env:WATCH_SCRIPT -Directory $env:WATCH_DIR -StartToken jtScratch-start-watch1"
+            "& $env:WATCH_SCRIPT -Directory $env:WATCH_DIR -StartToken jtBrickTiles-start-watch1"
         )
         process = subprocess.Popen(
             ["pwsh", "-NoProfile", "-Command", command], env=environment,
@@ -726,7 +726,7 @@ class WindowsCommandsTests(unittest.TestCase):
                 self.fail(f"s3h did not restart: {log.read_text()}")
             # Each launch is marked so that windows-stop.ps1 can find Electron by itself.
             self.assertEqual(Path(f"{log}-args").read_text().splitlines(),
-                             [". --jtScratch-start=jtScratch-start-watch1"] * 2)
+                             [". --jtBrickTiles-start=jtBrickTiles-start-watch1"] * 2)
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -805,7 +805,7 @@ class WindowsCommandsTests(unittest.TestCase):
             ["powershell.exe", "-NoProfile", "-Command", "[Console]::Write($env:TEMP)"], text=True,
         )
         temporary_parent = subprocess.check_output(["wslpath", "-u", windows_temp], text=True).strip()
-        with tempfile.TemporaryDirectory(prefix="jtScratch s3h exit ", dir=temporary_parent) as temporary:
+        with tempfile.TemporaryDirectory(prefix="jtBrickTiles s3h exit ", dir=temporary_parent) as temporary:
             root = Path(temporary)
             executable = root / "node_modules/electron/dist/electron.exe"
             executable.parent.mkdir(parents=True)
@@ -862,7 +862,7 @@ class WindowsCommandsTests(unittest.TestCase):
                     )
 
     def test_install_uses_windows_npm_for_existing_repositories(self):
-        for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtscratch"):
+        for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtbricktiles"):
             repository = self.desktop.parent / name
             if name == "scratch-desktop":
                 shutil.rmtree(repository / "node_modules")
@@ -968,7 +968,7 @@ class WindowsCommandsTests(unittest.TestCase):
             ("scratch-desktop", {"package.json": "{}"}),
             ("s3h", {"scripts/install-external-apps.sh": "exit 0\n",
                      "node_modules/electron/dist/electron.exe": "x"}),
-            ("pxt-jtscratch", {"pxt.json": "{}"}),
+            ("pxt-jtbricktiles", {"pxt.json": "{}"}),
         ):
             seed = self.root / "seed" / name
             for path, content in files.items():
@@ -995,7 +995,7 @@ class WindowsCommandsTests(unittest.TestCase):
         activate = self.scripts / "activate"
         activate.write_text(
             '#!/usr/bin/env bash\n'
-            'echo "activate $ETROBO_ADDON_JTSCRATCH_INSTALLED $(readlink -f "$ETROBO_ADDON/jtScratch/repos")" >> "$CALLS"\n'
+            'echo "activate $ETROBO_ADDON_JTBRICKTILES_INSTALLED $(readlink -f "$ETROBO_ADDON/jtBrickTiles/repos")" >> "$CALLS"\n'
             'ls -l /proc/$$/fd | grep -o "operation-.*lock" >> "$CALLS"\n'
             'exit 0\n'
         )
@@ -1033,7 +1033,7 @@ class WindowsCommandsTests(unittest.TestCase):
         dirty = old / "s3h/untracked.txt"
         dirty.write_text("x")
         self.assertIn("untracked.txt", refused("Uncommitted changes"))
-        extension = old / "pxt-jtscratch/untracked.txt"
+        extension = old / "pxt-jtbricktiles/untracked.txt"
         dirty.rename(extension)
         self.assertIn(str(extension.parent), refused("Uncommitted changes"))
         extension.rename(dirty)
@@ -1207,7 +1207,7 @@ class WindowsCommandsTests(unittest.TestCase):
         old = base / "old repos"
         for location in (current, old):
             location.mkdir()
-            for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtscratch"):
+            for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtbricktiles"):
                 git("clone", "-q", str(seed), str(location / name))
         link = self.addon / "repos"
         link.unlink()
@@ -1235,7 +1235,7 @@ class WindowsCommandsTests(unittest.TestCase):
             self.assertNotEqual(status, 0)
             self.assertIn(message, stderr)
             for location in (current, old):
-                for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtscratch"):
+                for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtbricktiles"):
                     self.assertTrue((location / name / ".git/HEAD").is_file())
 
         for arguments in ((), ("relative",), (str(old), "extra")):
@@ -1251,7 +1251,7 @@ class WindowsCommandsTests(unittest.TestCase):
         refused("is in use", target=alias)
         refused("not found", target=base / "missing")
         (base / "empty").mkdir()
-        refused("No jtScratch repositories", target=base / "empty")
+        refused("No jtBrickTiles repositories", target=base / "empty")
 
         # Work that would be lost stops the deletion of every repository.
         (old / "s3h/untracked.txt").write_text("x")
@@ -1351,7 +1351,7 @@ class WindowsCommandsTests(unittest.TestCase):
             ["powershell.exe", "-NoProfile", "-Command", "[Console]::Write($env:TEMP)"], text=True,
         )
         temporary_parent = subprocess.check_output(["wslpath", "-u", windows_temp], text=True).strip()
-        with tempfile.TemporaryDirectory(prefix="jtScratch delete ", dir=temporary_parent) as temporary:
+        with tempfile.TemporaryDirectory(prefix="jtBrickTiles delete ", dir=temporary_parent) as temporary:
             base = Path(temporary)
             current, old, delete = self.check_repos_delete(base)
             # Windows treats paths that differ only in letter case as the same directory.
@@ -1396,8 +1396,8 @@ class WindowsCommandsTests(unittest.TestCase):
             subprocess.run(["git", "init", "-q", str(repository)], check=True)
             subprocess.run([*git, "-C", str(repository), "add", "package.json", "package-lock.json"], check=True)
             subprocess.run([*git, "-C", str(repository), "commit", "-q", "-m", "init"], check=True)
-        # pxt-jtscratch has no package files, so npm must not run for it.
-        subprocess.run(["git", "init", "-q", str(self.desktop.parent / "pxt-jtscratch")], check=True)
+        # pxt-jtbricktiles has no package files, so npm must not run for it.
+        subprocess.run(["git", "init", "-q", str(self.desktop.parent / "pxt-jtbricktiles")], check=True)
         (self.desktop.parent / "s3h/node_modules/electron/dist").mkdir(parents=True)
         (self.desktop.parent / "s3h/node_modules/electron/dist/electron.exe").touch()
         (self.desktop.parent / "s3h/scripts").mkdir()
@@ -1450,7 +1450,7 @@ class WindowsCommandsTests(unittest.TestCase):
             ["powershell.exe", "-NoProfile", "-Command", "[Console]::Write($env:TEMP)"], text=True,
         )
         temporary_parent = subprocess.check_output(["wslpath", "-u", windows_temp], text=True).strip()
-        with tempfile.TemporaryDirectory(prefix="jtScratch electron ", dir=temporary_parent) as temporary:
+        with tempfile.TemporaryDirectory(prefix="jtBrickTiles electron ", dir=temporary_parent) as temporary:
             root = Path(temporary)
             shutil.copyfile(ROOT / "scripts/windows-npm.ps1", root / "windows-npm.ps1")
             (root / "windows-environment.ps1").write_text(
@@ -1507,7 +1507,7 @@ class WindowsCommandsTests(unittest.TestCase):
             text=True,
         )
         temporary_parent = subprocess.check_output(["wslpath", "-u", windows_temp], text=True).strip()
-        with tempfile.TemporaryDirectory(prefix="jtScratch npm ", dir=temporary_parent) as temporary:
+        with tempfile.TemporaryDirectory(prefix="jtBrickTiles npm ", dir=temporary_parent) as temporary:
             root = Path(temporary)
             shutil.copyfile(ROOT / "scripts/windows-npm.ps1", root / "windows-npm.ps1")
             # Point NVM_SYMLINK at the test root so the mock npm is preferred over real copies.
@@ -1573,7 +1573,7 @@ class WindowsCommandsTests(unittest.TestCase):
             ["powershell.exe", "-NoProfile", "-Command", "[Console]::Write($env:TEMP)"], text=True,
         )
         temporary_parent = subprocess.check_output(["wslpath", "-u", windows_temp], text=True).strip()
-        with tempfile.TemporaryDirectory(prefix="jtScratch info ", dir=temporary_parent) as temporary:
+        with tempfile.TemporaryDirectory(prefix="jtBrickTiles info ", dir=temporary_parent) as temporary:
             root = Path(temporary)
             shutil.copyfile(ROOT / "scripts/windows-npm.ps1", root / "windows-npm.ps1")
             # Clear NVM_SYMLINK so resolution falls back to the mocked Get-Command below.
@@ -1614,7 +1614,7 @@ class WindowsCommandsTests(unittest.TestCase):
             ["powershell.exe", "-NoProfile", "-Command", "[Console]::Write($env:TEMP)"], text=True,
         )
         temporary_parent = subprocess.check_output(["wslpath", "-u", windows_temp], text=True).strip()
-        with tempfile.TemporaryDirectory(prefix="jtScratch link ", dir=temporary_parent) as temporary:
+        with tempfile.TemporaryDirectory(prefix="jtBrickTiles link ", dir=temporary_parent) as temporary:
             root = Path(temporary)
             shutil.copyfile(ROOT / "scripts/windows-npm.ps1", root / "windows-npm.ps1")
             # Point NVM_SYMLINK at the test root so the mock npm is preferred over real copies.
@@ -1653,7 +1653,7 @@ class WindowsCommandsTests(unittest.TestCase):
             ["powershell.exe", "-NoProfile", "-Command", "[Console]::Write($env:TEMP)"], text=True,
         )
         temporary_parent = subprocess.check_output(["wslpath", "-u", windows_temp], text=True).strip()
-        with tempfile.TemporaryDirectory(prefix="jtScratch unlink ", dir=temporary_parent) as temporary:
+        with tempfile.TemporaryDirectory(prefix="jtBrickTiles unlink ", dir=temporary_parent) as temporary:
             root = Path(temporary)
             shutil.copyfile(ROOT / "scripts/windows-npm.ps1", root / "windows-npm.ps1")
             # Point NVM_SYMLINK at the test root so the mock npm is preferred over real copies.
@@ -1741,7 +1741,7 @@ class WindowsCommandsTests(unittest.TestCase):
             ["powershell.exe", "-NoProfile", "-Command", "[Console]::Write($env:TEMP)"], text=True,
         )
         temporary_parent = subprocess.check_output(["wslpath", "-u", windows_temp], text=True).strip()
-        with tempfile.TemporaryDirectory(prefix="jtScratch desktop ", dir=temporary_parent) as temporary:
+        with tempfile.TemporaryDirectory(prefix="jtBrickTiles desktop ", dir=temporary_parent) as temporary:
             root = Path(temporary)
             shutil.copyfile(ROOT / "scripts/windows-npm.ps1", root / "windows-npm.ps1")
             # Point NVM_SYMLINK at the test root so the mock npm is preferred over real copies.
@@ -1822,10 +1822,10 @@ class WindowsCommandsTests(unittest.TestCase):
         environment["JTS_TEST_STOP"] = helper
         environment["WSLENV"] = ":".join(filter(None, [environment.get("WSLENV"), "JTS_TEST_STOP"]))
         command = (
-            "$token = 'jtScratch-start-test123'; $date = Get-Date; "
+            "$token = 'jtBrickTiles-start-test123'; $date = Get-Date; "
             "$global:JTS_ITEMS = @("
             "[pscustomobject]@{ProcessId=100; ParentProcessId=1; Name='node.exe'; "
-            "CommandLine=\"node scripts/start.js --jtScratch-start=$token\"; CreationDate=$date},"
+            "CommandLine=\"node scripts/start.js --jtBrickTiles-start=$token\"; CreationDate=$date},"
             "[pscustomobject]@{ProcessId=101; ParentProcessId=100; Name='cmd.exe'; "
             "CommandLine='electron'; CreationDate=$date},"
             "[pscustomobject]@{ProcessId=102; ParentProcessId=101; Name='electron.exe'; "
@@ -1837,15 +1837,15 @@ class WindowsCommandsTests(unittest.TestCase):
             "[pscustomobject]@{ProcessId=106; ParentProcessId=100; Name='chrome.exe'; "
             "CommandLine='browser'; CreationDate=$date},"
             "[pscustomobject]@{ProcessId=105; ParentProcessId=1; Name='node.exe'; "
-            "CommandLine=\"npm start --jtScratch-start=$token\"; CreationDate=$date},"
+            "CommandLine=\"npm start --jtBrickTiles-start=$token\"; CreationDate=$date},"
             "[pscustomobject]@{ProcessId=107; ParentProcessId=999; Name='node.exe'; "
-            "CommandLine=\"webpack serve --env=jtScratch-start=$token\"; CreationDate=$date},"
+            "CommandLine=\"webpack serve --env=jtBrickTiles-start=$token\"; CreationDate=$date},"
             "[pscustomobject]@{ProcessId=108; ParentProcessId=998; Name='electron.exe'; "
-            "CommandLine=\"electron.exe . --jtScratch-start=$token\"; CreationDate=$date},"
+            "CommandLine=\"electron.exe . --jtBrickTiles-start=$token\"; CreationDate=$date},"
             "[pscustomobject]@{ProcessId=109; ParentProcessId=108; Name='electron.exe'; "
             "CommandLine='electron.exe --type=renderer'; CreationDate=$date},"
             "[pscustomobject]@{ProcessId=110; ParentProcessId=1; Name='electron.exe'; "
-            "CommandLine='electron.exe . --jtScratch-start=jtScratch-start-other'; CreationDate=$date}); "
+            "CommandLine='electron.exe . --jtBrickTiles-start=jtBrickTiles-start-other'; CreationDate=$date}); "
             "$global:JTS_STOPPED = [System.Collections.Generic.List[int]]::new(); "
             "function Get-CimInstance { param($ClassName, $Filter); "
             "if ($Filter) { $id = [int]($Filter -replace 'ProcessId = ', ''); "
@@ -1864,7 +1864,7 @@ class WindowsCommandsTests(unittest.TestCase):
 
         missing = (
             "function Get-CimInstance { return @() }; "
-            "& $env:JTS_TEST_STOP -StartToken jtScratch-start-test123"
+            "& $env:JTS_TEST_STOP -StartToken jtBrickTiles-start-test123"
         )
         result = subprocess.run(
             ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", missing],

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Build the selected jtScratch component.
-addon_name="jtScratch"
+# Build the selected jtBrickTiles component.
+addon_name="jtBrickTiles"
 addon_dir="$ETROBO_ADDON/$addon_name"
 ver="$(git -C "$addon_dir" log -1 --date=short --format="%cd.%h" -- scripts/build)"
-usage="usage: jtScratch build [editor|s3h|desktop|dist] [--rebuild|--refresh]"
+usage="usage: jtBrickTiles build [editor|s3h|desktop|dist] [--rebuild|--refresh]"
 
 if [ "$1" == "--help" ] || [ "$1" == "usage" ]; then
     echo "$usage"
@@ -40,14 +40,14 @@ if [ "$target" == "desktop" ] && [ "$mode" == "--rebuild" ]; then
     exit 1
 fi
 if [ -z "$ETROBO_OS" ]; then
-    echo "Error: etrobo environment not detected. Run jtScratch activate first." >&2
+    echo "Error: etrobo environment not detected. Run jtBrickTiles activate first." >&2
     exit 1
 fi
 if [ "$ETROBO_OS" != "win" ]; then
     if [ "$target" == "desktop" ]; then
         echo "Error: Scratch Desktop build is only available on Windows." >&2
     else
-        echo "Error: jtScratch $target build is only available on Windows." >&2
+        echo "Error: jtBrickTiles $target build is only available on Windows." >&2
     fi
     exit 1
 fi
@@ -67,7 +67,7 @@ set -o pipefail
 build_desktop() {
     local editor_mode="$1" log_file action
     if [ ! -f "$desktop_dir/package.json" ] || [ ! -f "$desktop_dir/node_modules/.bin/electron-builder.cmd" ]; then
-        echo "Error: scratch-desktop or its Windows dependencies are missing. Run jtScratch install first." >&2
+        echo "Error: scratch-desktop or its Windows dependencies are missing. Run jtBrickTiles install first." >&2
         return 1
     fi
     if ! bash "$addon_dir/scripts/build-editor.sh" "$editor_mode" --link; then

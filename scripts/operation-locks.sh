@@ -26,8 +26,8 @@ lock_target() {
     if ! flock -n "$descriptor"; then
         if [ "$2" != "quiet" ]; then
             # Tell the user how to release the lock held by the other command.
-            echo "Error: $target is already being built or run by another jtScratch command." >&2
-            echo "Stop it (for example, press Ctrl+C in the terminal running \"jtScratch start $target\") or wait for its build to finish, and try again." >&2
+            echo "Error: $target is already being built or run by another jtBrickTiles command." >&2
+            echo "Stop it (for example, press Ctrl+C in the terminal running \"jtBrickTiles start $target\") or wait for its build to finish, and try again." >&2
         fi
         return 1
     fi

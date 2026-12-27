@@ -1,7 +1,7 @@
 # Stop only processes belonging to this launcher.
 param (
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^jtScratch-start-[a-zA-Z0-9]+$')]
+    [ValidatePattern('^jtBrickTiles-start-[a-zA-Z0-9]+$')]
     [string]$StartToken
 )
 
@@ -13,11 +13,11 @@ try {
     foreach ($process in $processes) {
         if ($process.CommandLine -and (
             (($process.Name -eq 'node.exe' -or $process.Name -eq 'cmd.exe') -and
-                ($process.CommandLine.Contains("--jtScratch-start=$StartToken") -or
-                 $process.CommandLine.Contains("--env=jtScratch-start=$StartToken"))) -or
+                ($process.CommandLine.Contains("--jtBrickTiles-start=$StartToken") -or
+                 $process.CommandLine.Contains("--env=jtBrickTiles-start=$StartToken"))) -or
             # s3h Electron carries the token because Ctrl+C can end its watcher first.
             ($process.Name -eq 'electron.exe' -and
-                $process.CommandLine.Contains("--jtScratch-start=$StartToken")) -or
+                $process.CommandLine.Contains("--jtBrickTiles-start=$StartToken")) -or
             ($process.Name -eq 'powershell.exe' -and
                 $process.CommandLine.Contains('windows-npm.ps1') -and
                 $process.CommandLine.Contains("-StartToken $StartToken")))) {
@@ -30,7 +30,7 @@ try {
     foreach ($root in $roots) {
         Stop-OwnedProcessTree -RootId $root.ProcessId -Created $root.CreationDate
     }
-    Write-Output 'jtScratch development processes stopped.'
+    Write-Output 'jtBrickTiles development processes stopped.'
 }
 catch {
     [Console]::Error.WriteLine("Error stopping Windows start: $($_.Exception.Message)")

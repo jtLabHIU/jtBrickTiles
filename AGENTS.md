@@ -1,25 +1,25 @@
-# jtScratch Development Guide
+# jtBrickTiles Development Guide
 
 > Copyright (c) 2026 jtLab, Hokkaido Information University  
 > Contextualized by TANAHASHI, Jiro(aka jtFuruhata) <jt@do-johodai.ac.jp>  
 > See LICENSE
 
-このファイルは、`addon/jtScratch` を対象とするAIエージェントおよび開発者向けの作業指針です。
-`addon/jtScratch` 自体が独立したGitリポジトリです。作業対象を変更する場合は、
+このファイルは、`addon/jtBrickTiles` を対象とするAIエージェントおよび開発者向けの作業指針です。
+`addon/jtBrickTiles` 自体が独立したGitリポジトリです。作業対象を変更する場合は、
 リポジトリの境界を確認し、外側のetroboリポジトリと混同しないでください。
 
 ## 概要
 
-`jtScratch` は、etrobo環境に棚橋研究室版Scratch3関連のリポジトリとビルド環境を追加するアドオンです。
+`jtBrickTiles` は、etrobo環境に棚橋研究室版Scratch3関連のリポジトリとビルド環境を追加するアドオンです。
 
-- `scripts/jtScratch` はサブコマンドのディスパッチャーです。
-- `scripts/jtscratch` は `jtScratch` の小文字エイリアスです。
+- `scripts/jtBrickTiles` はサブコマンドのディスパッチャーです。
+- `scripts/jtbricktiles` は `jtBrickTiles` の小文字エイリアスです。
 - `scripts/install` はリポジトリ、Node.js/nvm、OS依存パッケージを準備します。
 - `scripts/activate` は `.nvmrc` に指定されたNode.jsを有効化し、対話シェルを起動します。
 - `scripts/build` はeditor、s3h、Desktop、配布物を対象にビルドします。
 - `scripts/build-editor.sh` はGUIと指定された関連workspaceをビルドし、必要に応じてDesktopにリンクします。
 - `scripts/start` はeditor、s3h、Desktopを対象に開発用の実行を開始します。
-- `scripts/repos` はscratch-editor、scratch-desktop、s3h、pxt-jtscratchとjtScratch自体を、それぞれの追跡先とfast-forwardだけでpull・pushします。クローン先の切り替え（`switch`）と、使っていないクローン先の削除（`delete`）も行います。
+- `scripts/repos` はscratch-editor、scratch-desktop、s3h、pxt-jtbricktilesとjtBrickTiles自体を、それぞれの追跡先とfast-forwardだけでpull・pushします。クローン先の切り替え（`switch`）と、使っていないクローン先の削除（`delete`）も行います。
 - `scripts/operation-locks.sh` は対象ごとの同時実行を制限します。
 - Windows側の起動、変更監視、プロセス停止には `scripts/` 内のPowerShellを使用します。
 - `repos/` は、クローン先の場所にかかわらず内部スクリプトが同じパスで外部リポジトリを参照できるようにするシンボリックリンクです。リポジトリ本体はこのディレクトリにコミットしません。
@@ -31,9 +31,9 @@
 - `repos/scratch-editor`: https://github.com/jtLabHIU/scratch-editor.git
 - `repos/scratch-desktop`: https://github.com/jtLabHIU/scratch-desktop.git
 - `repos/s3h`: https://github.com/jtLabHIU/s3h.git
-- `repos/pxt-jtscratch`: https://github.com/jtLabHIU/pxt-jtscratch.git
+- `repos/pxt-jtbricktiles`: https://github.com/jtLabHIU/pxt-jtbricktiles.git
 
-実際のクローン先は `jtScratch install` の引数、または既定の `$ETROBO_USERPROFILE/jtScratchRepos` で決まり、`jtScratch repos switch` で切り替えられます。Windows側からもリポジトリを使う処理があるため、Windows環境ではクローン先をWindowsファイルシステムからアクセスできる場所にします。
+実際のクローン先は `jtBrickTiles install` の引数、または既定の `$ETROBO_USERPROFILE/jtBrickTilesRepos` で決まり、`jtBrickTiles repos switch` で切り替えられます。Windows側からもリポジトリを使う処理があるため、Windows環境ではクローン先をWindowsファイルシステムからアクセスできる場所にします。
 
 ## 今後の開発方針
 
@@ -52,22 +52,22 @@ Windows側での実行を優先し、Ubuntu側での実行方法や依存関係�
 
 ```sh
 # コマンド構成
-jtScratch build [editor] [--rebuild|--refresh]
-jtScratch build desktop [--refresh]
-jtScratch build s3h
-jtScratch build dist
-jtScratch start [editor] [--rebuild|--refresh]
-jtScratch start s3h
-jtScratch start desktop
-jtScratch repos pull|push [editor|desktop|s3h|pxt|jtScratch ...]
-jtScratch repos switch [--force-clean] <absolute-path-to-jtScratchRepos>
-jtScratch repos delete <absolute-path-to-jtScratchRepos>
+jtBrickTiles build [editor] [--rebuild|--refresh]
+jtBrickTiles build desktop [--refresh]
+jtBrickTiles build s3h
+jtBrickTiles build dist
+jtBrickTiles start [editor] [--rebuild|--refresh]
+jtBrickTiles start s3h
+jtBrickTiles start desktop
+jtBrickTiles repos pull|push [editor|desktop|s3h|pxt|jtBrickTiles ...]
+jtBrickTiles repos switch [--force-clean] <absolute-path-to-jtBrickTilesRepos>
+jtBrickTiles repos delete <absolute-path-to-jtBrickTilesRepos>
 ```
 
 ## 作業前の確認
 
-1. 変更対象がアドオン本体か、`repos/` のリンク先のリポジトリ（scratch-editor、scratch-desktop、s3h、pxt-jtscratch）かを確認する。リンク先のリポジトリも作業対象として変更してよいが、各リポジトリの責務を踏まえて変更を置くリポジトリを判断し、分担が不明な場合は変更前にユーザーに確認する。それ以外の、これらのリポジトリが管理する範囲外のファイルを変更する場合は、変更前に都度ユーザーに確認する。
-2. `README.md`、対象スクリプト、および `jtScratch.code-workspace` の動作を確認する。
+1. 変更対象がアドオン本体か、`repos/` のリンク先のリポジトリ（scratch-editor、scratch-desktop、s3h、pxt-jtbricktiles）かを確認する。リンク先のリポジトリも作業対象として変更してよいが、各リポジトリの責務を踏まえて変更を置くリポジトリを判断し、分担が不明な場合は変更前にユーザーに確認する。それ以外の、これらのリポジトリが管理する範囲外のファイルを変更する場合は、変更前に都度ユーザーに確認する。
+2. `README.md`、対象スクリプト、および `jtBrickTiles.code-workspace` の動作を確認する。
 3. 不要な変更、生成物、各リポジトリの既存の未コミットの変更を上書きしない。
 4. 作業前後で `git status --short` を確認する。
 5. `records/handoff.md` があれば、最初に「セッションの引き継ぎ」の手順で引き継ぐ。
@@ -75,13 +75,13 @@ jtScratch repos delete <absolute-path-to-jtScratchRepos>
 
 各リポジトリの責務は次のとおりです。
 
-- jtScratch: 環境の準備・有効化と、build・startの制御。
+- jtBrickTiles: 環境の準備・有効化と、build・startの制御。
 - scratch-editor: GUI・VMと、拡張機能（jtMesh、jtTello、jtV2micro:bitなど）。デバイスから受け取った値の意味の解釈も、拡張機能で行います。
   s3hを使わずにブラウザからデバイスへ直接つなぐ場合（Web Serialなど）は、行の区切りや命令と返答の対応付け、送り直しなど、通信の都合による処理も行います。
 - scratch-desktop: Desktopアプリ。よほどのことがない限り変更せず、変更が必要と考える場合はまずユーザーに提案する。
 - s3h: jtS3H本体（BLEなどのデバイス連携）、外部アプリの準備、ローカル実行用出力の検証と組み立て。デバイス連携では、値を解釈せずに中継し、行の区切りや命令と返答の対応付け、分割送信や送信の間隔など、通信の都合による処理だけを行います。
-- pxt-jtscratch: 使う人のmicro:bitのプログラムに取り込むMakeCodeの拡張機能。micro:bit側での命令の実行と、Scratchとのメッセージのやりとりを行います。
-  MakeCodeがGitHubから直接取り込むため、jtScratchの `build`・`start` の対象にはしません。
+- pxt-jtbricktiles: 使う人のmicro:bitのプログラムに取り込むMakeCodeの拡張機能。micro:bit側での命令の実行と、Scratchとのメッセージのやりとりを行います。
+  MakeCodeがGitHubから直接取り込むため、jtBrickTilesの `build`・`start` の対象にはしません。
 
 このAGENTS.mdは必要に応じて更新してよいが、更新する前に方針をユーザーに確認する。
 
@@ -105,7 +105,7 @@ jtScratch repos delete <absolute-path-to-jtScratchRepos>
 3. まだ残っている注意点などで、記録に残すべきものは `records/backlog.md` などへ移す。
 4. `records/handoff.md` を削除する（空のファイルとしては残さない。ファイルがあることが、引き継ぎがある印になる）。削除は次のコミットに含め、それまでに別のマシンへ移る場合はコミットとpushを確認する。
 
-別のマシンで始めるときは、ユーザーが先に `jtScratch repos pull` を実行します。
+別のマシンで始めるときは、ユーザーが先に `jtBrickTiles repos pull` を実行します。
 
 ## エージェントが作業するときの注意
 
@@ -122,7 +122,7 @@ jtScratch repos delete <absolute-path-to-jtScratchRepos>
   テストが通ったらコミットする、のような予定を述べていても承認とはせず、条件が満たされたら結果を示して改めて確認します。
 - 確認して問題がなかった項目は `records/backlog.md` から外します。「問題が報告されたら見直す」のような項目は残しません。
 - `records/backlog.md` と `records/worklog.md` には、`build dist` などでのビルドし直しを促す項目を書きません。
-- 開発環境の準備は `jtScratch install` に一本化しています。nobleのHCI用のoptional依存関係は使いません。
+- 開発環境の準備は `jtBrickTiles install` に一本化しています。nobleのHCI用のoptional依存関係は使いません。
 - 依存関係はWindowsのnpmで導入されているため、VM・s3hのテストとESLintはWindows側のNode.jsで実行します。
   - VMの例（WSLから、scratch-vmのディレクトリで）:
     `cmd.exe /c "node ..\..\node_modules\tap\dist\esm\run.mjs --disable-coverage test\unit\test_extension_jtv2microbit.js test\integration\internal-extension.js"`
@@ -139,9 +139,9 @@ jtScratch repos delete <absolute-path-to-jtScratchRepos>
   エージェントが自分で止めたり止めずに実行したりせず、Ctrl+Cで止めるようユーザーに頼み、止まったと聞いてから実行します。
 - 実機などでの確認をユーザーに頼むときは、以前に示した手順を参照させず、準備から期待する結果までの手順を毎回すべて示します。
   確認の途中で修正などをはさんで続ける場合も、「前の手順の○から」とはせず、残りの項目をすべて書き直して示します。
-- `jtScratch start` をバックグラウンドで起動して止めると、Ctrl+Cの処理が走らずWindows側のプロセスが残ります。
+- `jtBrickTiles start` をバックグラウンドで起動して止めると、Ctrl+Cの処理が走らずWindows側のプロセスが残ります。
   editorとs3hは、ユーザーのターミナルで起動してもらうのが確実です。残った場合は、コマンドラインの
-  `jtScratch-start-…` のトークンを指定して `scripts/windows-stop.ps1` で止めます。
+  `jtBrickTiles-start-…` のトークンを指定して `scripts/windows-stop.ps1` で止めます。
 - etrobo環境の `git` は、etroboのPATHを外して実行するラッパーです。nvmのNode.jsもPATHから外れるため、
   scratch-editorのコミット時のフック（commitlint）がシステムのNode.js v12で動いて失敗します。
   nvmで `.nvmrc` のNode.jsを有効にし、`/usr/bin/git` でコミットします。
@@ -160,37 +160,37 @@ jtScratch repos delete <absolute-path-to-jtScratchRepos>
 
 ```sh
 # リポジトリとNode.js環境をインストール
-jtScratch install [--no-clone|--force-clean] [<absolute-path-to-jtScratchRepos>]
+jtBrickTiles install [--no-clone|--force-clean] [<absolute-path-to-jtBrickTilesRepos>]
 
 # 環境を有効化し、アドオンディレクトリで対話シェルを開く
-jtScratch activate
+jtBrickTiles activate
 
 # editor、Desktop、s3hと配布物のビルド
-jtScratch build [editor] [--rebuild|--refresh]
-jtScratch build desktop [--refresh]
-jtScratch build s3h
-jtScratch build dist
+jtBrickTiles build [editor] [--rebuild|--refresh]
+jtBrickTiles build desktop [--refresh]
+jtBrickTiles build s3h
+jtBrickTiles build dist
 
 # editor、s3h、Desktopの起動
-jtScratch start [editor] [--rebuild|--refresh]
-jtScratch start s3h
-jtScratch start desktop
+jtBrickTiles start [editor] [--rebuild|--refresh]
+jtBrickTiles start s3h
+jtBrickTiles start desktop
 
 # リポジトリをfast-forwardだけで更新・送信
-jtScratch repos pull [editor|desktop|s3h|pxt|jtScratch ...]
-jtScratch repos push [editor|desktop|s3h|pxt|jtScratch ...]
+jtBrickTiles repos pull [editor|desktop|s3h|pxt|jtBrickTiles ...]
+jtBrickTiles repos push [editor|desktop|s3h|pxt|jtBrickTiles ...]
 
 # クローン先を切り替え（なければ用意する）
-jtScratch repos switch [--force-clean] <absolute-path-to-jtScratchRepos>
+jtBrickTiles repos switch [--force-clean] <absolute-path-to-jtBrickTilesRepos>
 
 # 使っていないクローン先を削除
-jtScratch repos delete <absolute-path-to-jtScratchRepos>
+jtBrickTiles repos delete <absolute-path-to-jtBrickTilesRepos>
 
 # 環境の無効化
-jtScratch activate deactivate
+jtBrickTiles activate deactivate
 ```
 
-VS Codeでは、`jtScratch.code-workspace` を開くと自動タスクによって環境が有効化されます。
+VS Codeでは、`jtBrickTiles.code-workspace` を開くと自動タスクによって環境が有効化されます。
 この自動タスクによる有効化では、`addonman` を経由せずにワークスペースを開いた場合もクローンを行いません。
 変更後は少なくとも `bash -n scripts/<対象スクリプト>` を実行し、シェル構文を検証します。
 
@@ -205,7 +205,7 @@ VS Codeでは、`jtScratch.code-workspace` を開くと自動タスクによっ�
 - 処理のブロックごとに、その動作内容を表すコメントを平易な英語で書きます。
 - `--help`/`usage` と `--version`/`version`/`ver` の動作を維持します。
 - サブコマンド名とスクリプト名を一致させます。
-- `jtscratch` は `jtScratch` のエイリアスとして動作させます。
+- `jtbricktiles` は `jtBrickTiles` のエイリアスとして動作させます。
 - フラグを用いた処理を行う場合、ある変数に0を代入してからif内で1にするのではなく、ある変数をunsetしてから変数の値を意味のある文字列にするようにし、フラグが立っているかどうかは、その変数に文字列が代入されているかどうかで判断してください。
 
 ## パスと環境変数
@@ -213,24 +213,24 @@ VS Codeでは、`jtScratch.code-workspace` を開くと自動タスクによっ�
 - アドオンの絶対パスは `$ETROBO_ADDON/$addon_name` または `$addon_dir` として扱います。
 - `$NVM_DIR` は未設定時に `$HOME/.nvm` を使用します。
 - Node.jsのバージョンは `repos/scratch-editor/.nvmrc` を正として扱います。
-- `jtScratchRepos` は実際のクローン先です。絶対パスで指定し、未指定時は、既存の `repos` リンクがあればそのリンク先を、なければ `$ETROBO_USERPROFILE/jtScratchRepos` を使用します。Windows環境ではWindowsファイルシステムからアクセス可能な場所を指定します。
+- `jtBrickTilesRepos` は実際のクローン先です。絶対パスで指定し、未指定時は、既存の `repos` リンクがあればそのリンク先を、なければ `$ETROBO_USERPROFILE/jtBrickTilesRepos` を使用します。Windows環境ではWindowsファイルシステムからアクセス可能な場所を指定します。
 - WSLでは、Windows側のパス変換に `wslpath`、Node.jsのセットアップに `powershell.exe` を必要に応じて使用します。
 - `repos` は実際のクローン先を指すシンボリックリンクとし、内部スクリプトからの固定された参照パスとして扱います。既存のリンク先を勝手に削除・変更しません。
-- `ETROBO_ADDON_JTSCRATCH_ACTIVATION` は有効化済みシェルでのみ `activated` を設定します。
+- `ETROBO_ADDON_JTBRICKTILES_ACTIVATION` は有効化済みシェルでのみ `activated` を設定します。
 
 ## インストール仕様
 
-- リポジトリ取得順は `scratch-editor`、`scratch-desktop`、`s3h`、`pxt-jtscratch` です。有効化時は4つのリポジトリをすべて必須とし、いずれかが不足している場合はインストールを呼び出します。
+- リポジトリ取得順は `scratch-editor`、`scratch-desktop`、`s3h`、`pxt-jtbricktiles` です。有効化時は4つのリポジトリをすべて必須とし、いずれかが不足している場合はインストールを呼び出します。
 - `scripts/install` が実際のクローン先を準備し、`repos/` のシンボリックリンクを作成します。リンクを配置するファイルシステムはNTFSなどシンボリックリンクをサポートする必要があることをユーザーに案内します。
-- `--no-clone` なしの `jtScratch install` は、不足しているリポジトリをクローンします。`--no-clone` を指定した場合は、不足しているリポジトリをクローンしません。
+- `--no-clone` なしの `jtBrickTiles install` は、不足しているリポジトリをクローンします。`--no-clone` を指定した場合は、不足しているリポジトリをクローンしません。
 - クローン先が指定されておらず `repos` のリンクが既にある場合は、`--no-clone` の有無にかかわらず、そのリンク先を利用します。
-- クローン先の指定が既存のリンク先と異なる場合は、`--no-clone` ではエラーとし、既存のリンク先は変更しません。`--no-clone` なしでは、次の手順でクローン先を切り替えます。`jtScratch repos switch` も同じ処理です。
+- クローン先の指定が既存のリンク先と異なる場合は、`--no-clone` ではエラーとし、既存のリンク先は変更しません。`--no-clone` なしでは、次の手順でクローン先を切り替えます。`jtBrickTiles repos switch` も同じ処理です。
   - 旧クローン先のリポジトリに未コミットの変更、未pushのコミット、stash、途中のGit操作がある場合は、その内容を表示してエラーにします。対象の `build`・`start` の実行中もエラーにします。
   - y/Nで確認します。端末がない場合はエラーにします。
   - 新しい場所に既存のリポジトリがある場合は、依存関係のインストール前に現在のブランチで `git pull --ff-only` を実行し、失敗した場合はエラーにします。切り替えでない通常のインストールではpullしません。
-  - `--force-clean` を指定した場合は、確認のうえで、新しい場所にあるscratch-editor・scratch-desktop・s3h・pxt-jtscratchを未コミットなどの有無を調べずに削除し、クローンし直します。使用中のクローン先は削除せず、未コミットなどの確認も省きません。切り替えでない場合や、新しい場所が使用中のクローン先を含む場合はエラーにします。
+  - `--force-clean` を指定した場合は、確認のうえで、新しい場所にあるscratch-editor・scratch-desktop・s3h・pxt-jtbricktilesを未コミットなどの有無を調べずに削除し、クローンし直します。使用中のクローン先は削除せず、未コミットなどの確認も省きません。切り替えでない場合や、新しい場所が使用中のクローン先を含む場合はエラーにします。
   - 新しい場所でクローンと依存関係のインストールを終えてから、`node_modules/@scratch` のリンクが新しい場所を指すことを確認し、旧GUIを指すWindows npmのグローバルリンクを外して、最後に `repos` を張り替えます。途中で失敗した場合、`repos` は旧クローン先のままです。
-  - 切り替え後は操作のロックを解放し、インストールを繰り返さずに `scripts/activate` を実行して、有効化済みの対話シェルで終わります（`ETROBO_ADDON_JTSCRATCH_INSTALLED` で伝えます）。有効化に失敗しても切り替えは元に戻しません。
+  - 切り替え後は操作のロックを解放し、インストールを繰り返さずに `scripts/activate` を実行して、有効化済みの対話シェルで終わります（`ETROBO_ADDON_JTBRICKTILES_INSTALLED` で伝えます）。有効化に失敗しても切り替えは元に戻しません。
   - 旧クローン先は削除せず、生成物は引き継ぎません。
 - `--no-clone` で既存の `repos` リンクがない場合、リポジトリの準備が完了するまで新しいリンクを作成しません。
 - 対象ディレクトリが存在する場合は再cloneせず、Gitリポジトリとして利用します。
@@ -242,43 +242,43 @@ VS Codeでは、`jtScratch.code-workspace` を開くと自動タスクによっ�
 - WSLでは、Linux側のnvm/Node.js環境を準備し、そのインストール完了後、Windows側でのデバッグに必要なNode.js環境を別途用意したPowerShellスクリプトで準備します。Node.jsのバージョン管理にはnvmを使用します。
 - WSLでは回帰テスト用のLinux PowerShell (`pwsh`) がない場合にAPTで準備します。パッケージが利用できなければMicrosoft公式のUbuntu向けAPTリポジトリ設定を登録します。既存のMicrosoft設定があるのに取得できない場合は上書きせずエラーにします。
 - WindowsではWindows側のNode.jsを準備した後、各リポジトリの依存関係をWindows npmでインストールします。ネイティブパッケージのキャッシュ競合を防ぐため、`--foreground-scripts` でライフサイクルスクリプトを直列実行します。`.bin` に `.cmd` がない場合はLinux向け依存関係の可能性があるため、削除せずエラーにします。この判定では混在を完全には検出できません。
-- pxt-jtscratchにはnpmの依存関係がないため、クローンだけを行います。
+- pxt-jtbricktilesにはnpmの依存関係がないため、クローンだけを行います。
 - s3hの依存関係は `--omit=optional` でインストールし、nobleのoptionalなHCI用依存関係を一切導入しません。npmは特定のoptional依存関係だけを除外できないため、s3hの他のoptional依存関係（Electronダウンロード時のプロキシ対応やSquirrel用の署名など）も導入されません。
 - s3hのWindows npmインストール後にElectron実行ファイルがない場合は、Windows Node.jsでElectronのインストーラーを実行し、実行ファイルの生成を確認します。ダウンロードが必要になる場合があります。
 - scratch-desktopのGUIが、Windows npmのグローバルリンクと同じローカルのGUIにリンクされている場合は、`npm install` の代わりに `npm link @scratch/scratch-gui --no-save` で依存関係をインストールし、リンクを保ちます。`npm install` ではリンクがレジストリ版のGUIに置き換わり、その依存関係を取得し直すためです。nvm-windowsのグローバルリンクはNode.jsのバージョンごとにあるため、Node.jsの更新後などリンクが一致しない場合は `npm install` を使い、次の `build desktop` でリンクし直します。
 - `--no-clone` の場合も、システムパッケージやnvmなど、リポジトリがなくても準備できる環境はインストールします。既存リポジトリの依存関係も必要に応じて準備します。
 - `scratch-editor/.nvmrc` がない場合など、必要なNode.jsバージョンを特定できない場合は、Node.jsをインストールしません。
-- `--no-clone` でリポジトリが不足している場合や `.nvmrc` がない場合は、`jtScratch install` を実行するようユーザーに案内します。既存の `repos` リンクがある場合はリンク先を指定したコマンドを示し、ない場合は引数なしのコマンドと別のクローン先を絶対パスで追加する方法を示します。両方に該当する場合も案内は1回だけにします。
+- `--no-clone` でリポジトリが不足している場合や `.nvmrc` がない場合は、`jtBrickTiles install` を実行するようユーザーに案内します。既存の `repos` リンクがある場合はリンク先を指定したコマンドを示し、ない場合は引数なしのコマンドと別のクローン先を絶対パスで追加する方法を示します。両方に該当する場合も案内は1回だけにします。
 - `--no-clone` でリポジトリやNode.jsバージョン情報が不足している場合は、準備可能な処理を終えた後に終了コード `10` を返し、他のインストールエラーと区別します。
 - インストール中に外部通信や管理者権限が必要な処理を行う場合は、その目的をユーザーに示します。失敗した場合は、原因と対処方法、または確認すべきログを案内します。
 
 ## 環境有効化の仕様
 
-- `scripts/activate` は主に `addonman open jtScratch` から呼び出され、ビルドや実行に必要な環境を有効化します。
-- 有効化されたシェルでは `ETROBO_ADDON_JTSCRATCH_ACTIVATION` を `activated` に設定し、有効化されていない場合は未設定にします。
-- nvm、必要なNode.jsバージョン、または `repos/scratch-editor/.nvmrc` が存在しない場合は、`jtScratch install` を呼び出して準備します。
-- Windows側も必要に応じてnvmでNode.jsのバージョンを切り替え、環境が準備されていない場合は `jtScratch install` を呼び出します。Windows側の処理には別途PowerShellスクリプトを使用できます。
-- `addonman` 経由の呼び出しであることを明示的に識別し、必要に応じて `jtScratch install --no-clone` を呼び出します。Windows側の環境準備が必要な場合も同様です。
-- `jtScratch activate` を直接呼び出した場合は、`--no-clone` を指定せずにインストールします。
+- `scripts/activate` は主に `addonman open jtBrickTiles` から呼び出され、ビルドや実行に必要な環境を有効化します。
+- 有効化されたシェルでは `ETROBO_ADDON_JTBRICKTILES_ACTIVATION` を `activated` に設定し、有効化されていない場合は未設定にします。
+- nvm、必要なNode.jsバージョン、または `repos/scratch-editor/.nvmrc` が存在しない場合は、`jtBrickTiles install` を呼び出して準備します。
+- Windows側も必要に応じてnvmでNode.jsのバージョンを切り替え、環境が準備されていない場合は `jtBrickTiles install` を呼び出します。Windows側の処理には別途PowerShellスクリプトを使用できます。
+- `addonman` 経由の呼び出しであることを明示的に識別し、必要に応じて `jtBrickTiles install --no-clone` を呼び出します。Windows側の環境準備が必要な場合も同様です。
+- `jtBrickTiles activate` を直接呼び出した場合は、`--no-clone` を指定せずにインストールします。
 - `--no-clone` でリポジトリやNode.jsバージョン情報が不足している場合も、ユーザーに未準備の状態を案内したうえで有効化済みの対話Bashを起動します。Node.jsバージョンを特定できない場合は切り替えません。
-  この案内では、インストール仕様に従った `jtScratch install` のコマンド例を目立つ形で示し、ユーザーに実行を促します。
+  この案内では、インストール仕様に従った `jtBrickTiles install` のコマンド例を目立つ形で示し、ユーザーに実行を促します。
 - その他のエラーで必要な環境を有効化できない場合は、有効化済みとはせず、ユーザーに原因と対処を案内します。
 - Windowsでは、Node.jsの準備とDesktopビルドが完了したリポジトリとバージョンを記録し、記録がない場合や指定バージョン・リポジトリが変わった場合は、有効化時に環境と依存関係を準備し直して `build desktop --refresh` を実行します。`node_modules` は削除せず、Windows npmの `install` と `rebuild --foreground-scripts` を使用しますが、内部の手動変更は上書きされる場合があります。途中で失敗した場合は記録せず、有効化しません。
-- この自動処理はフォーク元の取得・マージやjtS3Hのビルドを行いません。Node.jsの指定が変わらないソース更新を配布物へ反映する場合は `jtScratch build dist` を実行します。
+- この自動処理はフォーク元の取得・マージやjtS3Hのビルドを行いません。Node.jsの指定が変わらないソース更新を配布物へ反映する場合は `jtBrickTiles build dist` を実行します。
 - 呼び出し元を識別するためにアドオン管理外のファイルを変更する必要がある場合は、変更前にユーザーに確認します。
-- `jtScratch activate deactivate` または `jtScratch activate --deactivate` では、Linux側のNode.jsをnvmのデフォルトバージョンに戻します。Windows側のNode.jsバージョンは変更しなくても構いません。
+- `jtBrickTiles activate deactivate` または `jtBrickTiles activate --deactivate` では、Linux側のNode.jsをnvmのデフォルトバージョンに戻します。Windows側のNode.jsバージョンは変更しなくても構いません。
 - 有効化または無効化の最後に対話Bashを起動し、カレントディレクトリをアドオンディレクトリにします。
 
 ## リポジトリ更新の仕様
 
-- `jtScratch repos pull` は、対象のリポジトリの現在のブランチで `git pull --ff-only` を実行します。scratch-editor・scratch-desktop・s3hでは対象の `build`・`start` と同じロックを取り、実行中の場合は待たずにエラーにします。pxt-jtscratchとjtScratchにはロックがありません。
-- `jtScratch repos push` は、追跡先をfetchし、追跡先が現在のブランチの祖先の場合だけ `git push <remote> HEAD:<追跡先>` を実行します。遅れや分岐がある場合はpushせず、`repos pull` を案内します。forceは使いません。
-- 対象は `editor`（scratch-editor）、`desktop`（scratch-desktop）、`s3h`、`pxt`（pxt-jtscratch）、`jtScratch`（アドオン自体。`records/` などを含む）で、省略時は5つすべてです。pullで実行中のスクリプト自体が書き換わる場合があるため、jtScratchは最後に処理します。
+- `jtBrickTiles repos pull` は、対象のリポジトリの現在のブランチで `git pull --ff-only` を実行します。scratch-editor・scratch-desktop・s3hでは対象の `build`・`start` と同じロックを取り、実行中の場合は待たずにエラーにします。pxt-jtbricktilesとjtBrickTilesにはロックがありません。
+- `jtBrickTiles repos push` は、追跡先をfetchし、追跡先が現在のブランチの祖先の場合だけ `git push <remote> HEAD:<追跡先>` を実行します。遅れや分岐がある場合はpushせず、`repos pull` を案内します。forceは使いません。
+- 対象は `editor`（scratch-editor）、`desktop`（scratch-desktop）、`s3h`、`pxt`（pxt-jtbricktiles）、`jtBrickTiles`（アドオン自体。`records/` などを含む）で、省略時は5つすべてです。pullで実行中のスクリプト自体が書き換わる場合があるため、jtBrickTilesは最後に処理します。
 - ブランチが外れている場合や追跡先がない場合はそのリポジトリをエラーにし、他のリポジトリの処理は続けます。1つでも失敗した場合は、失敗したリポジトリを示して終了コード1を返します。
 
 ## クローン先の削除の仕様
 
-- `jtScratch repos delete` は、y/Nの確認のうえで、指定された場所のscratch-editor・scratch-desktop・s3h・pxt-jtscratchだけを削除します。生成物やGit管理外のファイルも含みます。それ以外のファイルは残し、空になった場合だけその場所自体も削除します。
+- `jtBrickTiles repos delete` は、y/Nの確認のうえで、指定された場所のscratch-editor・scratch-desktop・s3h・pxt-jtbricktilesだけを削除します。生成物やGit管理外のファイルも含みます。それ以外のファイルは残し、空になった場合だけその場所自体も削除します。
 - `repos` のリンク先と同じ場所、その上位、その配下を指定された場合はエラーにします。
 - 未コミットの変更、未pushのコミット、stash、途中のGit操作、別のworktreeがある場合は、内容を表示してエラーにし、何も削除しません。未pushの判定は手元の追跡ブランチで行い、外部通信は行いません。
 - `build`・`start` の実行中や、端末がない場合もエラーにします。
@@ -287,12 +287,12 @@ VS Codeでは、`jtScratch.code-workspace` を開くと自動タスクによっ�
 
 ## ビルド仕様（現行実装）
 
-- `jtScratch build [editor]` はGUIをビルドし、`--rebuild` はVMも、`--refresh` は関連workspaceもビルドします。
-- `jtScratch start [editor]` はwebpackによるGUIのコンパイルを使い、ブラウザは自動で開きません。コンパイル後にターミナルへ表示されたURLを手動で開きます。`--rebuild` と `--refresh` は起動前にVMまたは関連workspaceをビルドします。
-- `jtScratch build desktop` はVM・GUIをビルドしてDesktopにリンクし、Desktopをコンパイルします。`--refresh` では関連workspaceもビルドします。`jtScratch start desktop` は毎回 `build desktop` を実行します。
-- `jtScratch build s3h` は既存のDesktop `dist/win-unpacked` とs3hを合わせ、`jtScratch build dist` はDesktopも作り直したうえで配布ディレクトリを生成します。既存の `s3h/jtS3H-win32-x64` は上書きされます。
-- s3hのローカル実行用出力の検証と組み立てはs3h側の `scripts/build.command` に任せ、jtScratchはDesktop成果物のパスと上書き指定を渡します。他者への再配布時には別途ライセンスと対応ソースの条件を確認します。
-- `jtScratch start s3h` はElectronでソースを直接実行し、変更時に自動再起動します。s3hの正常終了時は監視も終了し、異常終了時はソース変更を待って再起動します。editorとs3hは別々に起動します。
+- `jtBrickTiles build [editor]` はGUIをビルドし、`--rebuild` はVMも、`--refresh` は関連workspaceもビルドします。
+- `jtBrickTiles start [editor]` はwebpackによるGUIのコンパイルを使い、ブラウザは自動で開きません。コンパイル後にターミナルへ表示されたURLを手動で開きます。`--rebuild` と `--refresh` は起動前にVMまたは関連workspaceをビルドします。
+- `jtBrickTiles build desktop` はVM・GUIをビルドしてDesktopにリンクし、Desktopをコンパイルします。`--refresh` では関連workspaceもビルドします。`jtBrickTiles start desktop` は毎回 `build desktop` を実行します。
+- `jtBrickTiles build s3h` は既存のDesktop `dist/win-unpacked` とs3hを合わせ、`jtBrickTiles build dist` はDesktopも作り直したうえで配布ディレクトリを生成します。既存の `s3h/jtS3H-win32-x64` は上書きされます。
+- s3hのローカル実行用出力の検証と組み立てはs3h側の `scripts/build.command` に任せ、jtBrickTilesはDesktop成果物のパスと上書き指定を渡します。他者への再配布時には別途ライセンスと対応ソースの条件を確認します。
+- `jtBrickTiles start s3h` はElectronでソースを直接実行し、変更時に自動再起動します。s3hの正常終了時は監視も終了し、異常終了時はソース変更を待って再起動します。editorとs3hは別々に起動します。
 - GUIリンクは残り、生成物、Windows npmのグローバルリンク、scratch-desktopの依存関係を変更し、外部通信を行う場合があります。s3hの依存関係は事前に準備します。
 - s3hのパッケージ生成はelectron-builderでネイティブ依存関係を再ビルドし、`node_modules` を変更する場合があります。
 - Bashが処理を制御し、Windows npmや変更監視にPowerShellを使用します。
@@ -350,46 +350,46 @@ git --no-pager diff
 ## buildとstartに関する方針・検証記録
 ### 基本方針
 - monorepo移行の動作確認を中心とした現行のコマンド体系から、
-  今後のjtScratch開発のしやすさを重視した体系に変更する。
+  今後のjtBrickTiles開発のしやすさを重視した体系に変更する。
   以下は基本方針です。検証状況と実環境で未確認の項目も記録しています。
 - ETROBO_OSをチェックし、動作については各動作プラットフォーム向けに絞る。
   例えばWindowsではWindowsでの動作に絞って考えればよい。
   実際には現状s3hがWindows専用なので、実質Windows専用である。
 
-- `jtScratch build` は対象を指定し、開発用の個別ビルドと配布パッケージの生成を分ける。
-  - `jtScratch build [editor]` ... scratch-editorをビルドする
-  - `jtScratch build s3h`      ... s3hをビルドする
-  - `jtScratch build desktop`  ... scratch-desktopをビルドする
-  - `jtScratch build dist`     ... s3hを含めた配布パッケージを生成する
+- `jtBrickTiles build` は対象を指定し、開発用の個別ビルドと配布パッケージの生成を分ける。
+  - `jtBrickTiles build [editor]` ... scratch-editorをビルドする
+  - `jtBrickTiles build s3h`      ... s3hをビルドする
+  - `jtBrickTiles build desktop`  ... scratch-desktopをビルドする
+  - `jtBrickTiles build dist`     ... s3hを含めた配布パッケージを生成する
   - `build s3h` は既存のDesktop成果物を同梱し、`build dist` はDesktopも作り直して同梱する。
     s3hの既存出力は上書きする。Windowsからアクセスできるディレクトリでビルドを実行する。
 
-- それ以外の開発中は、基本`jtScratch start`を呼び出すことによって
+- それ以外の開発中は、基本`jtBrickTiles start`を呼び出すことによって
   scratch-editorは開発サーバで、s3hは開発用に動作するようにする。
   必要に応じて対応するbuildを呼び出す。
-  - `jtScratch start [editor]`  ... scratch-editorの開発サーバを起動する
-  - `jtScratch start s3h`       ... s3hの開発サーバを起動する
-  - `jtScratch start desktop`   ... 配布パッケージのビルド前などにDesktopの動作を確認する
+  - `jtBrickTiles start [editor]`  ... scratch-editorの開発サーバを起動する
+  - `jtBrickTiles start s3h`       ... s3hの開発サーバを起動する
+  - `jtBrickTiles start desktop`   ... 配布パッケージのビルド前などにDesktopの動作を確認する
 
 - editorはブラウザで利用し、editorとs3hは別々に起動する。
   互いに自動で起動・再起動せず、片方の起動・再起動はもう片方に干渉しない。
   起動・再起動の順序にかかわらず接続・再接続できるよう、実装時に工夫する。
 - s3hとの切断後、Meshのホスト・参加状態と受信済みセンサー値は破棄する。
   WebSocketは自動で再接続するが、Meshのホスト・参加ブロックは再実行する。
-- `jtScratch start s3h` は `build s3h` を呼び出さず、s3hのソースを直接実行する。
+- `jtBrickTiles start s3h` は `build s3h` を呼び出さず、s3hのソースを直接実行する。
   ソース変更時はs3hを自動で再起動する。
 - editor開発サーバー起動時はブラウザを自動で開かず、接続先URLを表示する。
   コンパイル後に手動で開き、既存のeditorタブがある場合は重複して開かない。
-- `jtScratch build desktop` はVMとGUIを毎回強制ビルドし、GUIをDesktopにリンクして
+- `jtBrickTiles build desktop` はVMとGUIを毎回強制ビルドし、GUIをDesktopにリンクして
   Desktopをビルドする。VM・GUI以外の関連workspaceの強制ビルドや配布パッケージの生成は行わない。
   `--refresh` を指定した場合は、editorの `--refresh` と同じ関連workspaceも強制ビルドする。
-- `jtScratch start desktop` は `build desktop` を呼び出してから起動する。
+- `jtBrickTiles start desktop` は `build desktop` を呼び出してから起動する。
   起動後のソース変更の自動反映は求めず、変更を反映する場合は再起動する。
-- Node.jsの更新時に有効化処理が行う配布ビルドは、`jtScratch build desktop --refresh` に変更する。
+- Node.jsの更新時に有効化処理が行う配布ビルドは、`jtBrickTiles build desktop --refresh` に変更する。
   依存関係の準備と再ビルドは引き続き行い、配布パッケージの生成は行わない。
 - 使用するポートが既に使われている場合は、プロセスを表示して停止の確認を行い、
   承認された場合のみ停止する。確認できない場合や所有者を特定できない場合は起動を中止する。
-- 同じ対象のjtScratchが起動中の場合は、安全に特定できれば確認のうえ停止して置き換える。
+- 同じ対象のjtBrickTilesが起動中の場合は、安全に特定できれば確認のうえ停止して置き換える。
   特定できない場合は起動を中止し、ビルド中の処理は停止しない。editorとs3hは別々に起動できる。
 - ビルド要否のための変更検出は行わず、各コマンドとオプションに従ってビルドする。
 - ビルドや起動に失敗した場合は、失敗した対象、原因、確認先を通知する。
@@ -401,14 +401,14 @@ git --no-pager diff
   保持は求めない。
 - 普段の開発ではstorage・render・svg-rendererの成果物は変更されない前提とし、
   これらを変更した場合の再ビルド方法と制約は、実装時にREADMEへ記載する。
-- 通常の `jtScratch build editor` と `jtScratch start editor` では、
+- 通常の `jtBrickTiles build editor` と `jtBrickTiles start editor` では、
   VMの変更検出やビルドを行わない。`build editor` はGUIをビルドし、
   `start editor` は `build editor` を呼び出さず、開発サーバー自身のコンパイルに任せる。
 - VM・関連workspaceの成果物が不足・古い場合も、その状態のまま使用してよいものとし、
   それを理由とする追加のビルドや起動前の確認は行わない。
   必要に応じて `--rebuild` または `--refresh` を使用する。
   成果物不足などでビルドや起動が失敗した場合はエラーを通知する。
-- `jtScratch build editor` と `jtScratch start editor` に `--rebuild` と
+- `jtBrickTiles build editor` と `jtBrickTiles start editor` に `--rebuild` と
   `--refresh` を設ける。`--rebuild` はVMとGUIを強制的に更新し、
   `--refresh` は関連workspaceも含めて強制ビルドする。いずれも開発サーバー起動時のGUIは、
   サーバー自身によるコンパイルで更新する。
@@ -503,7 +503,7 @@ git --no-pager diff
 - Windowsで `build dist` と `build s3h` が成功し、s3h配布フォルダー内のDesktop実行ファイルと
   アセットのコピーを確認した。配布物の実行は未検証。
 - 【方針決定】Node.js更新時の有効化処理では、配布ビルドの代わりに
-  `jtScratch build desktop --refresh` を実行する。
+  `jtBrickTiles build desktop --refresh` を実行する。
 
 ## テンプレートとしての利用ルール
 
@@ -511,6 +511,6 @@ git --no-pager diff
 
 - 対応する `scripts/<subcommand>` を追加する。
 - `README.md` に利用方法と副作用を記載する。
-- `jtScratch.code-workspace` がタスク変更に影響するか確認する。
+- `jtBrickTiles.code-workspace` がタスク変更に影響するか確認する。
 - ヘルプ、バージョン表示、エラー処理、ログ出力の規約に従う。
 - この `AGENTS.md` のコマンド一覧は必ず更新し、ディレクトリ説明を含むその他の記載も必要に応じて更新する。

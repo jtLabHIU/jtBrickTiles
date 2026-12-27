@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Start the selected jtScratch development target.
-addon_name="jtScratch"
+# Start the selected jtBrickTiles development target.
+addon_name="jtBrickTiles"
 addon_dir="$ETROBO_ADDON/$addon_name"
 ver="$(git -C "$addon_dir" log -1 --date=short --format="%cd.%h" -- scripts/start)"
-usage="usage: jtScratch start [editor|s3h|desktop] [--rebuild|--refresh]"
+usage="usage: jtBrickTiles start [editor|s3h|desktop] [--rebuild|--refresh]"
 if [ "$1" == "--help" ] || [ "$1" == "usage" ]; then
     echo "$usage"
     exit 0
@@ -35,14 +35,14 @@ if [ "$target" != "editor" ] && [ -n "$mode" ]; then
     exit 1
 fi
 if [ -z "$ETROBO_OS" ]; then
-    echo "Error: etrobo environment not detected. Run jtScratch activate first." >&2
+    echo "Error: etrobo environment not detected. Run jtBrickTiles activate first." >&2
     exit 1
 fi
 if [ "$ETROBO_OS" != "win" ]; then
     if [ "$target" == "desktop" ]; then
         echo "Error: Scratch Desktop start is only available on Windows." >&2
     else
-        echo "Error: jtScratch $target start is only available on Windows." >&2
+        echo "Error: jtBrickTiles $target start is only available on Windows." >&2
     fi
     exit 1
 fi
@@ -66,7 +66,7 @@ acquire_start_lock() {
     if [ ! -r "$record" ] || ! read -r owner started < "$record" ||
        [[ ! "$owner" =~ ^[0-9]+$ ]] || [[ ! "$started" =~ ^[0-9]+$ ]]; then
         echo "Error: $resource is already being built or run; no replaceable start was found." >&2
-        echo "Wait for the other jtScratch command to finish, or stop it with Ctrl+C in its terminal, and try again." >&2
+        echo "Wait for the other jtBrickTiles command to finish, or stop it with Ctrl+C in its terminal, and try again." >&2
         return 1
     fi
     case "$resource" in editor) descriptor=7 ;; desktop) descriptor=8 ;; s3h) descriptor=9 ;; esac
@@ -81,7 +81,7 @@ acquire_start_lock() {
         echo "Error: $resource is already running (PID $owner); an interactive confirmation is required." >&2
         return 1
     fi
-    printf 'Stop the existing jtScratch %s start (PID %s) and replace it? Unsaved work may be lost. [y/N] ' \
+    printf 'Stop the existing jtBrickTiles %s start (PID %s) and replace it? Unsaved work may be lost. [y/N] ' \
         "$resource" "$owner" >&2
     if ! read -r answer || { [ "$answer" != "y" ] && [ "$answer" != "Y" ] &&
                             [ "$answer" != "yes" ] && [ "$answer" != "YES" ]; }; then
@@ -161,7 +161,7 @@ case "$target" in
     editor)
         if [ ! -f "$editor_dir/packages/scratch-gui/package.json" ] ||
            [ ! -f "$editor_dir/node_modules/.bin/webpack.cmd" ]; then
-            echo "Error: scratch-editor or its Windows dependencies are missing. Run jtScratch install first." >&2
+            echo "Error: scratch-editor or its Windows dependencies are missing. Run jtBrickTiles install first." >&2
             exit 1
         fi
         if [ -n "$mode" ] && ! bash "$addon_dir/scripts/build-editor.sh" "$mode" --no-gui; then
@@ -186,7 +186,7 @@ case "$target" in
         ;;
     s3h)
         if [ ! -f "$s3h_dir/package.json" ] || [ ! -f "$s3h_dir/node_modules/electron/dist/electron.exe" ]; then
-            echo "Error: s3h or its Windows Electron executable is missing. Run jtScratch install first." >&2
+            echo "Error: s3h or its Windows Electron executable is missing. Run jtBrickTiles install first." >&2
             exit 1
         fi
         record_start s3h || exit 1

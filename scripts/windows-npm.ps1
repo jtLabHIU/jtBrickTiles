@@ -10,7 +10,7 @@ param (
     [ValidateSet('@scratch/task-herder', '@scratch/scratch-storage', '@scratch/scratch-svg-renderer',
         '@scratch/scratch-paint', '@scratch/scratch-render', '@scratch/scratch-vm', '@scratch/scratch-gui')]
     [string]$Workspace,
-    [ValidatePattern('^jtScratch-start-[a-zA-Z0-9]+$')]
+    [ValidatePattern('^jtBrickTiles-start-[a-zA-Z0-9]+$')]
     [string]$StartToken,
     [ValidateRange(1, 65535)]
     [int]$Port = 8601,
@@ -74,14 +74,14 @@ try {
     Update-EnvironmentFromRegistry
     $npm = Find-WindowsNodeCommand 'npm.cmd'
     if ($null -eq $npm) {
-        throw 'Windows npm is not available. Run jtScratch install first.'
+        throw 'Windows npm is not available. Run jtBrickTiles install first.'
     }
 
     # Hash the actual Windows build environment without exposing its values.
     if ($Action -eq 'build-info') {
         $node = Find-WindowsNodeCommand 'node.exe'
         if ($null -eq $node) {
-            throw 'Windows Node.js is not available. Run jtScratch install first.'
+            throw 'Windows Node.js is not available. Run jtBrickTiles install first.'
         }
         Push-Location -LiteralPath $Directory
         try {
@@ -129,13 +129,13 @@ try {
         'gui-register' { @('link', '--workspace', '@scratch/scratch-gui', '--no-save', '--foreground-scripts') }
         'gui-link' { @('link', '@scratch/scratch-gui', '--no-save', '--foreground-scripts') }
         'start' {
-            if ($StartToken) { @('start', '--', "--jtScratch-start=$StartToken") }
+            if ($StartToken) { @('start', '--', "--jtBrickTiles-start=$StartToken") }
             else { @('start') }
         }
         'workspace-start' {
             if (-not $Workspace) { throw 'A workspace is required for workspace-start.' }
             if ($StartToken) {
-                @('run', 'start', '--workspace', $Workspace, '--', "--env=jtScratch-start=$StartToken")
+                @('run', 'start', '--workspace', $Workspace, '--', "--env=jtBrickTiles-start=$StartToken")
             }
             else { @('run', 'start', '--workspace', $Workspace) }
         }
@@ -217,7 +217,7 @@ try {
         elseif ($Action -eq 'install-electron') {
             $node = Find-WindowsNodeCommand 'node.exe'
             if ($null -eq $node) {
-                throw 'Windows Node.js is not available. Run jtScratch install first.'
+                throw 'Windows Node.js is not available. Run jtBrickTiles install first.'
             }
             $installer = Join-Path $Directory 'node_modules\electron\install.js'
             if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) {
