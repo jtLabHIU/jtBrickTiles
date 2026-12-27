@@ -1,0 +1,78 @@
+# ビルドと起動の仕様
+
+> [AGENTS.md](../AGENTS.md) から分けた文書です。`scripts/build`・`scripts/build-editor.sh`・`scripts/start` や、監視・停止の処理を変える前に読みます。
+> 検証の経緯は [build-start-verification.md](../records/build-start-verification.md) にあります。
+
+## 共通
+
+- Windows専用です。`ETROBO_OS` が `win` でない場合は、エラーにします。
+- 対象を省略した場合はeditorを対象とします。
+- 変更の有無は調べず、コマンドとオプションに従ってビルドします。
+- VMや関連workspaceの成果物が不足・古い場合も、確認や追加のビルドをせずにそのまま使います。必要に応じて `--rebuild` か `--refresh` を使います。
+- 失敗した場合は、失敗した対象、原因、確認先を示します。
+- 同時実行は `scripts/operation-locks.sh` のロックで防ぎます。取るロックは次のとおりです。
+
+| コマンド | editor | desktop | s3h |
+|---|---|---|---|
+| `build editor`・`start editor` | ○ | | |
+| `build desktop`・`start desktop` | ○ | ○ | |
+| `build s3h` | | ○ | ○ |
+| `build dist` | ○ | ○ | ○ |
+| `start s3h` | | | ○ |
+
+## build
+
+- `build [editor]`：GUIをビルドします。
+  - `--rebuild`：VMもビルドします。
+  - `--refresh`：`task-herder`、`scratch-storage`、`scratch-svg-renderer`、`scratch-paint`、`scratch-render`、`scratch-vm`、GUIの順にビルドします。
+    `scratch-media-lib-scripts` は含めません。依存パッケージの再インストールや `node_modules` の削除は行いません。
+- `build desktop`：VMとGUIを必ずビルドし、GUIをDesktopにリンクして、Desktopをコンパイルします。配布パッケージは作りません。
+  `--refresh` では、editorの `--refresh` と同じworkspaceをビルドします。`--rebuild` は受け付けません。
+- `build dist`：`build desktop --refresh` と同じ処理のあと、Desktopの `dist/win-unpacked` を作り、s3hと合わせて配布フォルダーを作ります。
+- `build s3h`：既存のDesktopの `dist/win-unpacked` とs3hを合わせて、配布フォルダーを作ります。Desktopはビルドしません。
+- 配布フォルダーは `s3h/jtS3H-win32-x64` で、既存のものは上書きします。その中のアプリが実行中の場合は、ビルドを始める前にエラーにします。
+- 配布フォルダーの検証と組み立てはs3h側の `scripts/build.command` に任せ、jtBrickTilesはDesktopの成果物のパスと上書きの指定を渡します。
+  他者への再配布時には、別途ライセンスと対応ソースの条件を確認します。
+
+## start
+
+- `start [editor]`：GUIの開発サーバーを起動します。GUIのコンパイルはwebpackに任せ、`build editor` は呼び出しません。
+  `--rebuild` と `--refresh` では、起動前にVMまたは関連workspaceをビルドします。
+  ブラウザは自動で開かず、URLを表示します。コンパイル後に手動で開き、既存のeditorのタブがあればそれを使います。
+- `start s3h`：`build s3h` を呼び出さず、Electronでソースを直接実行します。
+- `start desktop`：毎回 `build desktop` を実行してから起動します。配布前などのDesktopの確認に使います。
+- editorとs3hは別々に起動し、互いに起動・再起動しません。どの順で起動・再起動しても接続できるようにします。
+  s3hとの切断後、WebSocketは自動でつなぎ直します。Meshのホスト・参加状態と受信済みのセンサー値は破棄するため、ホスト・参加のブロックは実行し直します。
+
+### ポートと起動中の処理
+
+- editorとDesktopは8601（`PORT` で変更可）、s3hは5963を使います。
+- ポートが使われている場合は、使っているプロセスを表示し、y/Nの確認で承認された場合だけ停止します。
+- 同じ対象を起動中の場合は、安全に特定できれば、y/Nの確認のうえで停止して置き換えます。ビルド中の処理は停止しません。
+- 端末がない場合や、プロセスを特定できない場合は、起動を中止します。
+
+### 変更の反映
+
+- editor：GUIとVMのソースの変更を自動で反映します。コンパイルエラーは表示し、監視を続けます。
+  再読み込みで、保存していないプロジェクトが失われることは許容します。
+- storage・render・svg-rendererの成果物は、普段の開発では変わらない前提です。変更した場合は `--refresh` でビルドします。
+- s3h：`src`・`asset`・`package.json` の変更で自動的に再起動します。正常終了時は監視も終え、異常終了時はソースの変更を待って再起動します。
+- Desktop：自動では反映しません。起動し直します。
+
+### 停止
+
+- Ctrl+Cでは、その起動に属するWindows側のプロセス（サーバー、Electron、監視）だけを停止します。別に起動したeditor・s3hやブラウザは停止しません。
+- 停止の対象は、起動ごとの `jtBrickTiles-start-…` のトークンで見分け、親のプロセスから順に止めます。
+- Scratchのウィンドウは保存確認なしで閉じる場合があるため、事前にプロジェクトを保存します。
+
+## 副作用
+
+- GUIのリンクは残ります。生成物、Windows npmのグローバルリンク、scratch-desktopの依存関係を変更し、外部通信を行う場合があります。
+- 各workspaceのビルドは、`dist/` などの生成物を削除・再生成する場合があります。
+- 配布物の生成では、electron-builderがネイティブ依存関係を再ビルドし、`node_modules` を変更する場合があります。
+- s3hの依存関係は事前に準備しておきます。
+
+## ログ
+
+- ビルドは `logs/build_<repository-name>.log`、起動は `logs/start_<repository-name>.log` に保存し、実行のたびに上書きします。
+- `start` の出力は、Electronのものも含めてターミナルにも表示します。

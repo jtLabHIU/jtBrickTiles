@@ -10,10 +10,17 @@
 - **有効化でWindowsの起動に一度失敗しただけで、環境全体を準備し直す**：2026-12-27、WSLの起動直後に `powershell.exe` の起動が `UtilAcceptVsock … accept4 failed 110` で
   失敗し、`scripts/activate` がWindowsのNode.jsを「準備できていない」と判断して、`install --no-clone` とDesktopのビルドを実行した。直後の起動は成功していた。
   WSLからWindowsを起動できないだけの場合は、間を置いて試し直し、Node.jsがない場合と区別する案をユーザーに示す。
+- **`install` で `gh` と `shellcheck` を導入する**：どちらもUbuntuの標準のAPTにある（2026-12-28に確認。`gh` 2.46.0、`shellcheck` 0.11.0）。
+  - `gh`（GitHub CLI）：エージェントがGitHub Actionsの実行結果と失敗時のログを読むために使う。`install` は導入だけを行い、ログインの方法を案内する。
+    `gh auth login` はPCごとにユーザーが行う。権限を絞る場合は、対象を5つのリポジトリに限った読み取り専用のトークンも使える
+  - エージェントが確認なしで `gh` を使うのは、実行結果やログなどの読み取りだけにする。ワークフローの実行、設定の変更、リリースやプルリクエストの作成は、
+    そのつどユーザーに確認する。実装のときに、この決まりをAGENTS.md群に書く
+  - `shellcheck`：Bashのスクリプトの検証に加える。今あるスクリプトへの警告の扱いは、導入したときに結果を見て決める
 
 ## ビルド・配布・依存関係
 
 - **pxt-jtbricktilesの定期実行の確認**：`check.yml` の毎週月曜9時17分ごろの実行が、2026-12-28に初めて動いたかを、GitHubの「Actions」で見る。
+- **s3hの起動時のログのアプリ名**：`src/startup.js` は `Scratch 3.exe` を起動するが、ログには `Scratch Desktop.exe` と出る（動作に影響はない）。
 
 ## Bluetooth（s3h）
 
@@ -122,7 +129,6 @@
      3. Web Bluetooth（UART版）
      4. Web Bluetooth（GATT版）
    - 【決定】テストは `navigator.bluetooth`・`navigator.serial` の模擬を作り、VMのテスト（Windows側のNode.jsのtap）で行う。最後は実機で確認する
-   - 【決定】拡張機能の側に通信の処理を持つため、AGENTS.mdの各リポジトリの責務（s3hは値を解釈せずに中継し、通信の都合による処理だけを行う、など）の記述を、実装にあわせて見直す（文案はユーザーに確認する）
    - 【要実機確認】Web Bluetoothで、ページを再読み込みした後、前に許可したmicro:bitに選び直さずにつなぎ直せるか（Web Serialではつなぎ直せた）
 3. UART版USBシリアル対応
    - 【決定】バージョン3ではWeb Serial（技術的要素2）で対応する。s3hでの対応はバージョン4で実装する。
@@ -154,10 +160,9 @@
    - 【要実機確認】教室のWi-FiやTelloと重なる周波数帯を避ける。Wi-Fiのチャンネル1・6・11が2.4GHz帯の大部分を占める
 
 ## 作業と方針
-1. jtBrickTilesレポジトリはこのシステム全体を統合するもので、s3hはそのヘルパーである。その責務に基いてAGENTS.mdについてもそれぞれに分割したい。
-2. README.mdについては日本語化し、内容についても、開発者向けの内容と利用者向けの内容とに整理しつつjtBrickTilesレポジトリとs3hレポジトリの責務に応じて分割したい
-3. 進め方については開発者とエージェントが慎重に対話をしながら構築していきたい。
-4. 【決定】`jtScratch` という名前を、リポジトリ名を含めてすべて `jtBrickTiles` に変える（商標ガイドラインに合わせるため。コードの変更はworklogの2026-12-27）。残りの作業：
+1. README.mdについては日本語化し、内容についても、開発者向けの内容と利用者向けの内容とに整理しつつjtBrickTilesレポジトリとs3hレポジトリの責務に応じて分割したい
+2. 進め方については開発者とエージェントが慎重に対話をしながら構築していきたい。
+3. 【決定】`jtScratch` という名前を、リポジトリ名を含めてすべて `jtBrickTiles` に変える（商標ガイドラインに合わせるため。コードの変更はworklogの2026-12-27）。残りの作業：
    - ほかのPCの移行（READMEの「Move from jtScratch」）。古い名前のリポジトリをGitHubに新しく作ると、古いURLの転送が切れる
    - Bluetoothのhexの返答（`jtScratch-uart 1`）は、手順5でhexを作り直すときに `jtBrickTiles-uart` にする。それまでscratch-editorは両方の名前を受け付ける
    - Desktop版に残る「Scratch」の名前とロゴ（タイトル、`Scratch Desktop.exe` など）の扱いを決める
@@ -220,13 +225,16 @@
    - 調査の結果（2026-12-27。設定・コードの変更と、実際のビルドはしていない）
      - scratch-editorのActionsは一度も動いていない（実行0件）。有効にすると大元のワークフロー10個が対象になり、
        プッシュで `ci.yml`（ビルド・テスト・`gh-pages` ブランチへの配信）と `gha-debug.yml` が動く
-     - 【検討中】案：ワークフローをjtBrickTilesのリポジトリに置き、scratch-editorの `jtBrickTiles` ブランチを取り出してビルドし、手動の実行で配信する。
+     - 【決定】ワークフローをjtBrickTilesのリポジトリに置き、scratch-editorの `jtBrickTiles` ブランチを取り出してビルドし、手動の実行で配信する。
        scratch-editorのActionsは有効にしない。URLは `https://jtlabhiu.github.io/jtBrickTiles/` になる
+     - 【検討中】進める順番の案：(1) jtBrickTilesのPagesの配信元を「GitHub Actions」にする、(2) 最初のページだけを配信するワークフローを作る、
+       (3) editorのビルドと配信を加える、(4) 公開ページで動作を確かめる、(5) ChromeBookでWeb Serialを試す
      - 【検討中】案：最初のページに、大元の改変版でScratch財団とは関係がないこと、ライセンス、配信したコミットのソースへのリンクを書く（AGPLの第13条への対応）。
-     - 【検討中】名前とロゴ：Scratchの[商標ガイドライン](https://mitscratch.freshdesk.com/en/support/solutions/articles/4000232107-scratch-trademark-guidelines)
+     - 名前とロゴ：Scratchの[商標ガイドライン](https://mitscratch.freshdesk.com/en/support/solutions/articles/4000232107-scratch-trademark-guidelines)
        （2026-09-14更新）は、許可なく製品・アプリ・組織・ドメインなどの名前に `Scratch` を使うことと、改変版のアイコンやブランドにロゴやネコを使うことを禁じている
        （非公式ツールの名前の悪い例に `ScratchPro` がある）。名前は `jtBrickTiles` に変え、タブの見出しも変えた（worklogの2026-12-27）。残るのは、左上のロゴ、タブのアイコン、最初のスプライト（ネコ）、
-       スプライトの一覧のキャラクター（Cat・Gobo・Giga・Pico・Nano・Teraなど）を公開版でどうするか。案は、公開版だけビルド時の設定で差し替える（ユーザーの返事待ち）。改変版には、独立したものであることを示す、見える位置の短い注記が要る。
+       スプライトの一覧のキャラクター（Cat・Gobo・Giga・Pico・Nano・Teraなど）を公開版でどうするか。
+       【決定】当面は差し替えない（2026-12-28、ユーザー。Stretch3の対応に倣う）。許可を得たわけではないため、本格的に公開・紹介する前に見直す。改変版には、独立したものであることを示す、見える位置の短い注記が要る。
        「オープンソースのScratchエディターを基にしている」という説明は許可なく書ける。許可の問い合わせ先は trademarks@scratch.org
      - 参考にする例：TurboWarpとPenguinModは、`Scratch` を含まない独自の名前をアプリの表示名にし（`src/lib/brand.js` の `APP_NAME`）、editorのページに
        「Scratch・Scratchチーム・Scratch財団とは関係がない」という注記を置く。最初のスプライトもネコから独自の絵（だんご、ペンギン）に替えている。
@@ -240,12 +248,26 @@
      足りない場合の扱いは、その結果を見て決める
    - Bluetoothの送り出しを、通知で送る独自のサービス（C++）にするかを決める（micro:bit拡張機能の見出しの既知の問題）。
      v7では、C++を含む設定のコンパイルが `legacy compile extension API is disabled` で失敗したため、v7で作れるかを先に確かめる
+   - 【決定】責務の分割を見直す。s3hはヘルパーアプリだけにし、micro:bitの中で動くものは `pxt-jtbricktiles`、全体を組み合わせるものはjtBrickTilesが持つ
+     - `microbit/`（プログラム、hex、ライセンス文書、`make_v1.py` とそのテスト）を、s3hから `pxt-jtbricktiles` に移す。
+       MakeCodeが取り込むのは `pxt.json` の `files` のファイルだけのため、拡張機能を使う人には影響しない見込み（移したあとにMakeCodeで確かめる）
+     - 配布フォルダーの組み立て（Desktopとhexの同梱）を、s3hの `scripts/build.command` からjtBrickTilesに移す。s3hは自分のアプリと外部アプリのパッケージ作りだけを担う。
+       `microbit/` だけを先に移すとs3hが別のリポジトリのhexを探すことになるため、同時に移す
+     - 実機の確認用sb3と、それを作るスクリプト（s3hの `tests/*.sb3`・`tests/make_*_sb3.py`）を、jtBrickTilesに移す
+     - WiFiManager・ffplayと、Telloの成否の判定などは、s3hに残す
+     - 関係するテスト、README、AGENTS.md群の責務の記述、scratch-editorの案内文などにある `microbit/jtbricktiles-uart` の場所も、あわせて直す
+   - `pxt-jtbricktiles` に `AGENTS.md` と `CLAUDE.md` を作る（文案はユーザーに確認する）。`microbit/` を移すと、hexの作り直しやライセンス文書の決まりも要るため。書く内容の候補：
+     - `bluetooth` に依存させない。固定のhexを作るMakeCodeの版（V2はv7、V1はv4）でもコンパイルできるようにする
+     - V1のメモリーの制約（「無線」との併用を必須とし、音の命令はブロックを置いたときだけ取り込む）と、V2専用の部品の印が付いた関数を直接使わないこと
+     - 命令の形式とプロトコルバージョンの扱い（scratch-editorの `jtmicrobit/` とそろえる）
+     - コンパイルとテストの方法、`check.yml` の定期実行、hexの作り直しの手順
 6. Web Bluetooth（技術的要素2の進める順番の3と4）
    - 特性の一覧を `BluetoothPortal` として移植する
    - UART版、GATT版の順にWeb Bluetoothの経路を加える。模擬の `navigator.bluetooth` のテストと、localhost・GitHub Pages・ChromeBookでの実機で確かめる
    - 再読み込みの後につなぎ直せるか（技術的要素2の要実機確認）を確かめる
-7. 文書の整理（「作業と方針」の1と2、技術的要素2のAGENTS.mdの見直し）
-   - 実装にあわせてAGENTS.mdの責務の記述を見直し、jtBrickTilesとs3hに分ける。READMEを日本語化し、開発者向けと利用者向けに整理して分ける（文案はユーザーに確認する）
+7. READMEの整理（「作業と方針」の1）
+   - READMEを日本語化し、開発者向けと利用者向けに整理して分ける（文案はユーザーに確認する）
+   - s3hのREADMEの手順の `npm install --foreground-scripts` に `--omit=optional` がなく、決まりと合わないため、あわせて直す
 8. scratch-editorのjtLabのファイルのESLintの是正（急がない）
    - 2026-12-24の時点で、VMのESLintのエラーは大元のファイルでは0件、jtLabのファイルでは618件（`scratch3_jttello` 511、`scratch3_jtmesh` 99、
      `scratch3_jthttp` 8）。VMの `npm test` は最初に `npm run lint` を実行するため、これらのエラーだけが原因で失敗する
