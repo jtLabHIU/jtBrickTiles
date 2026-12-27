@@ -227,8 +227,8 @@
        プッシュで `ci.yml`（ビルド・テスト・`gh-pages` ブランチへの配信）と `gha-debug.yml` が動く
      - 【決定】ワークフローをjtBrickTilesのリポジトリに置き、scratch-editorの `jtBrickTiles` ブランチを取り出してビルドし、手動の実行で配信する。
        scratch-editorのActionsは有効にしない。URLは `https://jtlabhiu.github.io/jtBrickTiles/` になる
-     - 【検討中】進める順番の案：(1) jtBrickTilesのPagesの配信元を「GitHub Actions」にする、(2) 最初のページだけを配信するワークフローを作る、
-       (3) editorのビルドと配信を加える、(4) 公開ページで動作を確かめる、(5) ChromeBookでWeb Serialを試す
+     - 【決定】進める順番：(1) jtBrickTilesのPagesの配信元を「GitHub Actions」にする、(2) 最初のページだけを配信するワークフローを作る、
+       (3) editorのビルドと配信を加える、(4) 公開ページで動作を確かめる、(5) ChromeBookでWeb Serialを試す。(1)は済み、(2)は配信の確認が残る
      - 【検討中】案：最初のページに、大元の改変版でScratch財団とは関係がないこと、ライセンス、配信したコミットのソースへのリンクを書く（AGPLの第13条への対応）。
      - 名前とロゴ：Scratchの[商標ガイドライン](https://mitscratch.freshdesk.com/en/support/solutions/articles/4000232107-scratch-trademark-guidelines)
        （2026-09-14更新）は、許可なく製品・アプリ・組織・ドメインなどの名前に `Scratch` を使うことと、改変版のアイコンやブランドにロゴやネコを使うことを禁じている
