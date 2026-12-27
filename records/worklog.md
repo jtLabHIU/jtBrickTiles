@@ -2149,3 +2149,10 @@
 - s3hに `AGENTS.md` と `CLAUDE.md` を作り、s3hだけに関わる決まりを移しました。s3hだけを開いた場合も読めるようにするためです。
 - 責務の記述を実装に合わせました。「値を解釈せずに中継する」はmicro:bitの値にだけ当てはまり、Telloの返答による成否の判定などはs3hが行います。
   V1の命令の間隔を空けるのは、s3hではなく拡張機能です。ソースとREADMEを読んで確かめ、プログラムは変えていません。
+
+### GitHub Pagesでの最初のページの配信（jtBrickTiles `76bfa37`）
+
+- jtBrickTilesのPagesの配信元を「GitHub Actions」にし、`pages/` を配信するワークフロー `.github/workflows/pages.yml` を作りました。
+  「Actions」の画面から手動で実行します。editorはまだ含みません。
+- **確認**：手動で実行して `build` と `deploy` が成功し、`https://jtlabhiu.github.io/jtBrickTiles/` に最初のページが表示されました（ユーザー）。
+  配信された内容が `pages/index.html` と同じことも確かめました。

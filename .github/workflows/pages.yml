@@ -16,10 +16,54 @@ jobs:
       - name: Get jtBrickTiles
         uses: actions/checkout@v7
 
+      - name: Get scratch-editor
+        uses: actions/checkout@v7
+        with:
+          repository: jtLabHIU/scratch-editor
+          ref: jtBrickTiles
+          path: scratch-editor
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: scratch-editor/.nvmrc
+          cache: npm
+          cache-dependency-path: scratch-editor/package-lock.json
+
+      - name: Install dependencies
+        working-directory: scratch-editor
+        run: npm ci
+
+      - name: Build the packages used by the editor
+        working-directory: scratch-editor
+        env:
+          NODE_ENV: production
+        run: |
+          for package in task-herder scratch-storage scratch-svg-renderer scratch-paint scratch-render scratch-vm; do
+            npm run build --workspace "packages/$package"
+          done
+
+      - name: Build the editor
+        working-directory: scratch-editor
+        env:
+          NODE_ENV: production
+        run: npm run build:dev --workspace packages/scratch-gui
+
+      - name: Put the site together
+        run: |
+          cp -r pages site
+          cp -r scratch-editor/packages/scratch-gui/build site/editor
+          cd site/editor
+          rm -f standalone.html blocks-only.html compatibility-testing.html site-maintenance.html player.html
+          rm -f guistandalone.js* blocksonly.js* compatibilitytesting.js* sitemaintenance.js* player.js*
+          find . -name '*.map' -delete
+          ls -l
+          du -sh .
+
       - name: Upload the site
         uses: actions/upload-pages-artifact@v5
         with:
-          path: pages
+          path: site
 
   deploy:
     needs: build
