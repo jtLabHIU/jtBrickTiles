@@ -77,6 +77,7 @@ jtScratch repos delete <absolute-path-to-jtScratchRepos>
 
 - jtScratch: 環境の準備・有効化と、build・startの制御。
 - scratch-editor: GUI・VMと、拡張機能（jtMesh、jtTello、jtV2micro:bitなど）。デバイスから受け取った値の意味の解釈も、拡張機能で行います。
+  s3hを使わずにブラウザからデバイスへ直接つなぐ場合（Web Serialなど）は、行の区切りや命令と返答の対応付け、送り直しなど、通信の都合による処理も行います。
 - scratch-desktop: Desktopアプリ。よほどのことがない限り変更せず、変更が必要と考える場合はまずユーザーに提案する。
 - s3h: jtS3H本体（BLEなどのデバイス連携）、外部アプリの準備、ローカル実行用出力の検証と組み立て。デバイス連携では、値を解釈せずに中継し、行の区切りや命令と返答の対応付け、分割送信や送信の間隔など、通信の都合による処理だけを行います。
 - pxt-jtscratch: 使う人のmicro:bitのプログラムに取り込むMakeCodeの拡張機能。micro:bit側での命令の実行と、Scratchとのメッセージのやりとりを行います。
