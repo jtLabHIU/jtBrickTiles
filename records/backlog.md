@@ -7,6 +7,10 @@
 
 ## jtBrickTiles（環境・コマンド）
 
+- **有効化でWindowsの起動に一度失敗しただけで、環境全体を準備し直す**：2026-12-27、WSLの起動直後に `powershell.exe` の起動が `UtilAcceptVsock … accept4 failed 110` で
+  失敗し、`scripts/activate` がWindowsのNode.jsを「準備できていない」と判断して、`install --no-clone` とDesktopのビルドを実行した。直後の起動は成功していた。
+  WSLからWindowsを起動できないだけの場合は、間を置いて試し直し、Node.jsがない場合と区別する案をユーザーに示す。
+
 ## ビルド・配布・依存関係
 
 - **pxt-jtbricktilesの定期実行の確認**：`check.yml` の毎週月曜9時17分ごろの実行が、2026-12-28に初めて動いたかを、GitHubの「Actions」で見る。
@@ -154,9 +158,7 @@
 2. README.mdについては日本語化し、内容についても、開発者向けの内容と利用者向けの内容とに整理しつつjtBrickTilesレポジトリとs3hレポジトリの責務に応じて分割したい
 3. 進め方については開発者とエージェントが慎重に対話をしながら構築していきたい。
 4. 【決定】`jtScratch` という名前を、リポジトリ名を含めてすべて `jtBrickTiles` に変える（商標ガイドラインに合わせるため。コードの変更はworklogの2026-12-27）。残りの作業：
-   - GitHubのリポジトリ2つ（`jtScratch`・`pxt-jtscratch`）と、scratch-editor・scratch-desktopのブランチ `jtScratch-desktop` の名前の変更（ユーザーが行う）。
-     古いURLは転送されるが、古い名前のリポジトリを新しく作ると転送が切れる
-   - 各PCの移行（READMEの「Move from jtScratch」）と、移行後のV1・V2の実機でのUSBとBluetoothの接続の確認
+   - ほかのPCの移行（READMEの「Move from jtScratch」）。古い名前のリポジトリをGitHubに新しく作ると、古いURLの転送が切れる
    - Bluetoothのhexの返答（`jtScratch-uart 1`）は、手順5でhexを作り直すときに `jtBrickTiles-uart` にする。それまでscratch-editorは両方の名前を受け付ける
    - Desktop版に残る「Scratch」の名前とロゴ（タイトル、`Scratch Desktop.exe` など）の扱いを決める
    - 名前が長すぎて困る場合は、ユーザーに確認したうえで略称 `jtBTs` を使ってよい
@@ -218,19 +220,18 @@
    - 調査の結果（2026-12-27。設定・コードの変更と、実際のビルドはしていない）
      - scratch-editorのActionsは一度も動いていない（実行0件）。有効にすると大元のワークフロー10個が対象になり、
        プッシュで `ci.yml`（ビルド・テスト・`gh-pages` ブランチへの配信）と `gha-debug.yml` が動く
-     - 【検討中】案：ワークフローをjtBrickTilesのリポジトリに置き、scratch-editorの `jtBrickTiles-desktop` を取り出してビルドし、手動の実行で配信する。
+     - 【検討中】案：ワークフローをjtBrickTilesのリポジトリに置き、scratch-editorの `jtBrickTiles` ブランチを取り出してビルドし、手動の実行で配信する。
        scratch-editorのActionsは有効にしない。URLは `https://jtlabhiu.github.io/jtBrickTiles/` になる
      - 【検討中】案：最初のページに、大元の改変版でScratch財団とは関係がないこと、ライセンス、配信したコミットのソースへのリンクを書く（AGPLの第13条への対応）。
-       editorの題名（`Scratch 3.0 GUI`）とロゴの扱いも決める
      - 【検討中】名前とロゴ：Scratchの[商標ガイドライン](https://mitscratch.freshdesk.com/en/support/solutions/articles/4000232107-scratch-trademark-guidelines)
        （2026-09-14更新）は、許可なく製品・アプリ・組織・ドメインなどの名前に `Scratch` を使うことと、改変版のアイコンやブランドにロゴやネコを使うことを禁じている
-       （非公式ツールの名前の悪い例に `ScratchPro` がある）。`jtScratch` という名前も当てはまるとみられる。改変版には、独立したものであることを示す、見える位置の短い注記が要る。
+       （非公式ツールの名前の悪い例に `ScratchPro` がある）。名前は `jtBrickTiles` に変え、タブの見出しも変えた（worklogの2026-12-27）。残るのは、左上のロゴ、タブのアイコン、最初のスプライト（ネコ）、
+       スプライトの一覧のキャラクター（Cat・Gobo・Giga・Pico・Nano・Teraなど）を公開版でどうするか。案は、公開版だけビルド時の設定で差し替える（ユーザーの返事待ち）。改変版には、独立したものであることを示す、見える位置の短い注記が要る。
        「オープンソースのScratchエディターを基にしている」という説明は許可なく書ける。許可の問い合わせ先は trademarks@scratch.org
      - 参考にする例：TurboWarpとPenguinModは、`Scratch` を含まない独自の名前をアプリの表示名にし（`src/lib/brand.js` の `APP_NAME`）、editorのページに
        「Scratch・Scratchチーム・Scratch財団とは関係がない」という注記を置く。最初のスプライトもネコから独自の絵（だんご、ペンギン）に替えている。
        PenguinModは、GitHub Pagesへの公式のアクション（`upload-pages-artifact`・`deploy-pages`）で、`webpack` の `build/` を配信している
-     - VMは起動時に `ws://localhost:5963` へ接続し、失敗すると約1秒ごとに繰り返す（`src/io/helper.js`）。s3hは公開ページからの接続を `Origin` で断るため、
-       公開ページでは接続を試みないようにする変更が要る。Chromeがローカルネットワークの許可を求める画面を出すかは、実機で確かめる
+     - 公開ページからs3hへ自動接続しない変更は済み（worklogの2026-12-27）。公開後に、`ws://localhost:5963` への接続を試みないことを実際のページで確かめる
      - 容量の見込み：不要なページとソースマップを除いて約100MB（Pagesの上限は1GB）。`gui.js` は圧縮して約6MB。公開リポジトリの標準のランナーは無料
 4. 複数台の無線の実機確認（技術的要素4の要実機確認）
    - MakeCodeのプログラムで周波数帯・送信出力・送信の間隔を設定し、手順1・2・3の組み合わせで動かして確かめる
