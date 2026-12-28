@@ -228,7 +228,7 @@
      - 【決定】ワークフローをjtBrickTilesのリポジトリに置き、scratch-editorの `jtBrickTiles` ブランチを取り出してビルドし、手動の実行で配信する。
        scratch-editorのActionsは有効にしない。URLは `https://jtlabhiu.github.io/jtBrickTiles/` になる
      - 【決定】進める順番：(1) jtBrickTilesのPagesの配信元を「GitHub Actions」にする、(2) 最初のページだけを配信するワークフローを作る、
-       (3) editorのビルドと配信を加える、(4) 公開ページで動作を確かめる、(5) ChromeBookでWeb Serialを試す。(1)と(2)は済み（worklogの2026-12-28）
+       (3) editorのビルドと配信を加える、(4) 公開ページで動作を確かめる、(5) ChromeBookでWeb Serialを試す。(1)〜(3)は済み（worklogの2026-12-28）。(4)のあと、最初のページの「準備中」をeditorへのリンクに変える
      - 【検討中】案：最初のページに、大元の改変版でScratch財団とは関係がないこと、ライセンス、配信したコミットのソースへのリンクを書く（AGPLの第13条への対応）。
      - 名前とロゴ：Scratchの[商標ガイドライン](https://mitscratch.freshdesk.com/en/support/solutions/articles/4000232107-scratch-trademark-guidelines)
        （2026-09-14更新）は、許可なく製品・アプリ・組織・ドメインなどの名前に `Scratch` を使うことと、改変版のアイコンやブランドにロゴやネコを使うことを禁じている
@@ -239,7 +239,6 @@
      - 参考にする例：TurboWarpとPenguinModは、`Scratch` を含まない独自の名前をアプリの表示名にし（`src/lib/brand.js` の `APP_NAME`）、editorのページに
        「Scratch・Scratchチーム・Scratch財団とは関係がない」という注記を置く。最初のスプライトもネコから独自の絵（だんご、ペンギン）に替えている。
        PenguinModは、GitHub Pagesへの公式のアクション（`upload-pages-artifact`・`deploy-pages`）で、`webpack` の `build/` を配信している
-     - 公開ページからs3hへ自動接続しない変更は済み（worklogの2026-12-27）。公開後に、`ws://localhost:5963` への接続を試みないことを実際のページで確かめる
      - 容量の見込み：不要なページとソースマップを除いて約100MB（Pagesの上限は1GB）。`gui.js` は圧縮して約6MB。公開リポジトリの標準のランナーは無料
 4. 複数台の無線の実機確認（技術的要素4の要実機確認）
    - MakeCodeのプログラムで周波数帯・送信出力・送信の間隔を設定し、手順1・2・3の組み合わせで動かして確かめる

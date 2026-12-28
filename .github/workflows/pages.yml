@@ -39,7 +39,9 @@ jobs:
         env:
           NODE_ENV: production
         run: |
-          for package in task-herder scratch-storage scratch-svg-renderer scratch-paint scratch-render scratch-vm; do
+          npm run build --workspace packages/task-herder
+          npm run build --workspace packages/scratch-storage -- --output-public-path ./
+          for package in scratch-svg-renderer scratch-paint scratch-render scratch-vm; do
             npm run build --workspace "packages/$package"
           done
 

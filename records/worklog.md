@@ -2156,3 +2156,24 @@
   「Actions」の画面から手動で実行します。editorはまだ含みません。
 - **確認**：手動で実行して `build` と `deploy` が成功し、`https://jtlabhiu.github.io/jtBrickTiles/` に最初のページが表示されました（ユーザー）。
   配信された内容が `pages/index.html` と同じことも確かめました。
+
+### GitHub Pagesでのeditorの配信（jtBrickTiles `b4d8bcc`）
+
+- `pages.yml` で、scratch-editorの `jtBrickTiles` ブランチを取り出してビルドし、最初のページと一緒に `editor/` として配信するようにしました。
+  見本のページ（`player.html` など）とソースマップは除いています。最初のページからのリンクはまだありません。
+- **確認**：手動で実行して成功し、`https://jtlabhiu.github.io/jtBrickTiles/editor/` にeditorが表示されました（ユーザー）。
+  `build` は約4分半（依存関係の導入が約1分10秒、ビルドが約3分）、`deploy` は約10秒でした。配信用にまとめたファイルは約77MB、
+  `gui.js` は圧縮して約5.8MBです。除いたページとソースマップは404になります。editorの動作は未確認です。
+
+### 公開ページでスプライトが置かれない問題
+
+- **問題**：公開ページのeditorで、一覧から選んだスプライトが置かれませんでした（ユーザー）。scratch-storageが素材を取りに行くワーカー
+  （`chunks/fetch-worker.*.js`）を、サイトの一番上（`/chunks/`）から探して404になっていました。大元の `scratch-webpack-configuration` の
+  `publicPath` の既定が `/` のためで、サイトの一番上で配信するlocalhostでは起きません。
+- **対処**：`pages.yml` でscratch-storageをビルドするときだけ `--output-public-path ./` を付け、開いているページの場所から探すようにしました。
+  scratch-editorは変えていません。
+- **確認**：画面を出さないChromeで公開ページを開き、パスだけを差し替えるとスプライトが置かれること、試しのビルドでパスが `./` に変わることを確かめました。
+  配信し直したページでは未確認です。
+- 最初のクリックまで `The AudioContext was not allowed to start` の警告が増え続けるのは、大元の部品（`startaudiocontext`）の動作です。
+  クリックの後は増えず、支障がないため変えていません。
+- 公開ページが `ws://localhost:5963` へ接続しに行かないことを、同じChromeで約12秒開いて確かめました。
