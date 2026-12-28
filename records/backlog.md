@@ -163,8 +163,10 @@
 2. 進め方については開発者とエージェントが慎重に対話をしながら構築していきたい。
 3. 【決定】`jtScratch` という名前を、リポジトリ名を含めてすべて `jtBrickTiles` に変える（商標ガイドラインに合わせるため。コードの変更はworklogの2026-12-27）。残りの作業：
    - ほかのPCの移行（READMEの「Move from jtScratch」）。古い名前のリポジトリをGitHubに新しく作ると、古いURLの転送が切れる
-   - Bluetoothのhexの返答（`jtScratch-uart 1`）は、手順5でhexを作り直すときに `jtBrickTiles-uart` にする。それまでscratch-editorは両方の名前を受け付ける
-   - Desktop版に残る「Scratch」の名前とロゴ（タイトル、`Scratch Desktop.exe` など）の扱いを決める
+   - 同梱のhexの返答は `jtBrickTiles-uart 4` になった（worklogの2026-12-28）。scratch-editorの拡張機能が古い名前（`jtScratch-uart`）も受け付ける部分を、いつ外すかを決める
+   - Desktop版に残るほかの「Scratch」の名前とロゴ（`Scratch 3.exe`、アイコン、「About」などの画面の見出し）の扱いを決める。見出しに使う `package.json` の `productName` は、
+     設定の保存先（`AppData\Roaming\Scratch`）も決めているため、変えると今の設定が引き継がれない。`Scratch 3.exe` を変える場合は、
+     s3hの `src/startup.js`、jtBrickTilesの `scripts/assemble-dist.sh` とテストも合わせて直す
    - 名前が長すぎて困る場合は、ユーザーに確認したうえで略称 `jtBTs` を使ってよい
 
 ## 実現に向けた進め方
@@ -240,22 +242,11 @@
      - 容量の見込み：不要なページとソースマップを除いて約100MB（Pagesの上限は1GB）。`gui.js` は圧縮して約6MB。公開リポジトリの標準のランナーは無料
 4. 複数台の無線の実機確認（技術的要素4の要実機確認）
    - MakeCodeのプログラムで周波数帯・送信出力・送信の間隔を設定し、手順1・2・3の組み合わせで動かして確かめる
-5. 固定のhexの作り直し（技術的要素3）
-   - Bluetoothの固定のhex（V1・V2）を、手順1の拡張機能を取り込む形で作り直す。V1でメモリーが足りるかを確かめる（技術的要素3の要実機確認）。
-     足りない場合の扱いは、その結果を見て決める
-   - Bluetoothの送り出しを、通知で送る独自のサービス（C++）にするかを決める（micro:bit拡張機能の見出しの既知の問題）。
+5. 固定のhexの作り直し（技術的要素3）と責務の分割
+   - hexの作り直しと責務の分割は済み（worklogの2026-12-28）。micro:bitの中で動くものは `pxt-jtbricktiles`、ヘルパーアプリはs3h、
+     全体を組み合わせるもの（配布フォルダーの組み立て、確認用sb3）はjtBrickTilesが持つ
+   - 残り：Bluetoothの送り出しを、通知で送る独自のサービス（C++）にするかを決める（micro:bit拡張機能の見出しの既知の問題）。
      v7では、C++を含む設定のコンパイルが `legacy compile extension API is disabled` で失敗したため、v7で作れるかを先に確かめる
-   - UART版のhexの作り直しは済み（worklogの2026-12-28。`pxt-jtbricktiles` の `microbit/`）。V1でメモリーは足りた
-   - 【決定】進める順番（2026-12-28）：(1) `pxt-jtbricktiles` に `microbit/` を加える、(2) 組み立てをjtBrickTilesの `scripts/assemble-dist.sh` に、
-     sb3と作成スクリプトを `tests/device/` に移し、s3hから消し、scratch-editorの案内文を直す（pushは続けて行う）、
-     (3) `build dist` の結果を今の構成と比べる、(4) `pxt-jtbricktiles` の `AGENTS.md` を作る。(1)と(2)は済み（worklogの2026-12-28）
-     - 出力先（s3hの `jtS3H-win32-x64`）と配布フォルダーの構成は変えない。s3hだけの `npm run dist` は、Desktopとhexの入らないjtS3Hを作る
-   - 【決定】責務の分割を見直す。s3hはヘルパーアプリだけにし、micro:bitの中で動くものは `pxt-jtbricktiles`、全体を組み合わせるものはjtBrickTilesが持つ
-   - `pxt-jtbricktiles` に `AGENTS.md` と `CLAUDE.md` を作る（文案はユーザーに確認する）。`microbit/` を移すと、hexの作り直しやライセンス文書の決まりも要るため。書く内容の候補：
-     - `bluetooth` に依存させない。固定のhexを作るMakeCodeの版（V2はv7、V1はv4）でもコンパイルできるようにする
-     - V1のメモリーの制約（「無線」との併用を必須とし、音の命令はブロックを置いたときだけ取り込む）と、V2専用の部品の印が付いた関数を直接使わないこと
-     - 命令の形式とプロトコルバージョンの扱い（scratch-editorの `jtmicrobit/` とそろえる）
-     - コンパイルとテストの方法、`check.yml` の定期実行、hexの作り直しの手順
 6. Web Bluetooth（技術的要素2の進める順番の3と4）
    - 特性の一覧を `BluetoothPortal` として移植する
    - UART版、GATT版の順にWeb Bluetoothの経路を加える。模擬の `navigator.bluetooth` のテストと、localhost・GitHub Pages・ChromeBookでの実機で確かめる

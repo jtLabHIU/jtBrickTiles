@@ -2227,7 +2227,7 @@
   - V1（gepit）：命令一式に合格し、20分間の連続の命令6378件で失敗0件でした。容量の空きは1344バイトです。
   - V2（zozug）：命令一式と、60秒間の連続の読み取り（約1600件）で失敗0件でした。方角と磁力は、同じコードの試作で確かめました。
 
-### 進め方の手順5：組み立てとsb3をjtBrickTilesに移す
+### 進め方の手順5：組み立てとsb3をjtBrickTilesに移す（jtBrickTiles `0e8808f`、s3h `2c31fed`、scratch-editor `4e047d803`）
 
 - **配布フォルダーの組み立て**：s3hの `scripts/build.command` は、jtS3Hと外部アプリのパッケージ作りだけにしました（引数は `--overwrite` だけ）。
   Desktopと `pxt-jtbricktiles` の `microbit/` の同梱は、jtBrickTilesの `scripts/assemble-dist.sh` が行います。出力先と構成は変えていません。
@@ -2237,5 +2237,31 @@
 - **s3h**：`microbit/`、`make_v1.py` のテスト、sb3と作成スクリプトを消し、READMEとAGENTS.mdを直しました。WiFiManager・ffplayと、Telloの成否の判定などは残しています。
 - **scratch-editor**：プログラムが書き込まれていないときの案内を、「MakeCodeでhexにして」から、jtS3Hのフォルダーにあるhexを書き込む内容に直しました。
 - **確認**：jtBrickTilesのテスト56件、s3hのPythonのテスト22件と `npm test` 193件、micro:bitの拡張機能（UART・USB）の単体テスト245件、ESLintに合格しました。
-  実物の `microbit/` を使った組み立てを、一時フォルダーの仮のパッケージで確かめました。`build dist` の実行はまだです（backlogの手順5の(3)）。
+  実物の `microbit/` を使った組み立てを、一時フォルダーの仮のパッケージで確かめました。
+- **`build dist` の確認**：約16分で成功しました。配布フォルダーの一番上の構成は、前の版（2026-12-21）と同じです。ファイルの違いは、`microbit/` の名前の変更とGATT版の追加、
+  s3hで消したファイルなど、これまでの変更によるものだけでした。`microbit/` は `pxt-jtbricktiles` と、jtS3Hのファイルはs3hのリポジトリと同じ内容で、
+  Desktopには新しい案内文が入っていました。
 - あわせて、更新しない過去の記録の配置先として `records/archive/` を作り、`build-start-verification.md` を移しました。
+- 配布版の `jtS3H.exe` を起動し、Desktopの画面が開くこと、micro:bit (UART) でzozugに接続して文字が流れることを確認しました（ユーザー）。
+
+### Desktopを閉じてもjtS3Hが終了しない問題（s3h `f44959a`）
+
+- **問題**：配布版でDesktopを閉じても、タスクトレイのjtS3Hのアイコンが残りました（ユーザー）。終了処理は、Electronの終了をいったん止めて片付けを行い、
+  済んだら `app.quit()` で終了し直します。Telloを使っていないと片付けが速く終わり、Electronが終了を止める処理の途中で `app.quit()` を呼ぶため、
+  無視されていました。micro:bitの接続の有無には関係しません。もう一度「exit」を選ぶと終了します。
+- **対処**：`src/startup.js` で、片付けが済んでから100ミリ秒おいて `app.quit()` を呼ぶようにしました。
+- **確認**：開発用のElectronで、直す前に1回再現しました。直した後は7回とも終了しました（うち2回はmicro:bitに接続したまま。続けて接続し直せることも確認）。
+  s3hの `npm test` 193件とPythonのテスト22件が通りました。
+  `build s3h` で作り直した配布版でも、Desktopを閉じるとアイコンがすぐに消え（ユーザー）、プロセスが残らないことを確認しました。
+
+### 進め方の手順5：pxt-jtbricktilesのAGENTS.md（pxt-jtbricktiles `d207865`）
+
+- `pxt-jtbricktiles` に `AGENTS.md` と `CLAUDE.md` を作りました。構成、拡張機能を変えるときの制約（`bluetooth` に依存させない、V1の容量とメモリー、V2専用の部品の印）、
+  固定のhexの作り直し、`check.yml` の扱いを書いています。jtBrickTilesのAGENTS.mdの「作業に応じて読む文書」と「AGENTS.md群」にも加えました。
+
+### Desktopのタイトルバーの表記（scratch-desktop `4e65a3a`）
+
+- 「Scratch 3.32.0 - work with …」を「jtBrickTiles (based on Scratch 3.32.0) - work with jtS3H by jtLab, Hokkaido Information University」に変えました。
+  3.32.0は大元のScratchの版のため、jtBrickTilesの版に見えない形にしています。アプリ名（`productName`）は、設定の保存先も決めているため変えていません。
+- **確認**：メインプロセスをビルドし直して起動し、タイトルバーの表記を確かめました。
+- クローン先の既定の名前は `jtBrickTilesRepos` に変更済みのため、以前からのPCに残る `jtScratchRepos` はそのままにします（ユーザー）。

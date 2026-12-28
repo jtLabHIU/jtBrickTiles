@@ -75,7 +75,7 @@ Windows側での実行を優先し、Ubuntu側での実行方法や依存関係�
   Bluetoothで使うmicro:bitのプログラムとhex（`microbit/`）です。
   MakeCodeがGitHubから直接取り込むため、jtBrickTilesの `build`・`start` の対象にはしません。
 
-`AGENTS.md` と `docs/` の文書を、あわせて「AGENTS.md群」と呼びます。s3hの `AGENTS.md` も含みます。AGENTS.md群は必要に応じて更新してよいが、更新する前に方針をユーザーに確認する。
+`AGENTS.md` と `docs/` の文書を、あわせて「AGENTS.md群」と呼びます。s3hとpxt-jtbricktilesの `AGENTS.md` も含みます。AGENTS.md群は必要に応じて更新してよいが、更新する前に方針をユーザーに確認する。
 
 ## 作業に応じて読む文書
 
@@ -90,6 +90,7 @@ Windows側での実行を優先し、Ubuntu側での実行方法や依存関係�
 | `scripts/`・`tests/` のすべての変更（上の文書とあわせて読む）、サブコマンドや仕様の追加 | [docs/scripts-guide.md](docs/scripts-guide.md) |
 | scratch-editorの変更・テスト・コミット | [docs/scratch-editor.md](docs/scratch-editor.md) |
 | s3hの変更・テスト・コミット | [repos/s3h/AGENTS.md](repos/s3h/AGENTS.md) |
+| pxt-jtbricktilesの変更・テスト・コミット | [repos/pxt-jtbricktiles/AGENTS.md](repos/pxt-jtbricktiles/AGENTS.md) |
 
 `build`・`start` の過去の検証の経緯は [records/archive/build-start-verification.md](records/archive/build-start-verification.md) にあります。
 
