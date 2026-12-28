@@ -228,8 +228,7 @@
      - 【決定】ワークフローをjtBrickTilesのリポジトリに置き、scratch-editorの `jtBrickTiles` ブランチを取り出してビルドし、手動の実行で配信する。
        scratch-editorのActionsは有効にしない。URLは `https://jtlabhiu.github.io/jtBrickTiles/` になる
      - 【決定】進める順番：(1) jtBrickTilesのPagesの配信元を「GitHub Actions」にする、(2) 最初のページだけを配信するワークフローを作る、
-       (3) editorのビルドと配信を加える、(4) 公開ページで動作を確かめる、(5) ChromeBookでWeb Serialを試す。(1)〜(3)は済み（worklogの2026-12-28）。(4)のあと、最初のページの「準備中」をeditorへのリンクに変える
-     - 【検討中】案：最初のページに、大元の改変版でScratch財団とは関係がないこと、ライセンス、配信したコミットのソースへのリンクを書く（AGPLの第13条への対応）。
+       (3) editorのビルドと配信を加える、(4) 公開ページで動作を確かめる、(5) ChromeBookでWeb Serialを試す。(1)〜(4)は済み（worklogの2026-12-28）
      - 名前とロゴ：Scratchの[商標ガイドライン](https://mitscratch.freshdesk.com/en/support/solutions/articles/4000232107-scratch-trademark-guidelines)
        （2026-09-14更新）は、許可なく製品・アプリ・組織・ドメインなどの名前に `Scratch` を使うことと、改変版のアイコンやブランドにロゴやネコを使うことを禁じている
        （非公式ツールの名前の悪い例に `ScratchPro` がある）。名前は `jtBrickTiles` に変え、タブの見出しも変えた（worklogの2026-12-27）。残るのは、左上のロゴ、タブのアイコン、最初のスプライト（ネコ）、

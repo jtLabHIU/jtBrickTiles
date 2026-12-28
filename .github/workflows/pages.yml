@@ -54,6 +54,7 @@ jobs:
       - name: Put the site together
         run: |
           cp -r pages site
+          sed -i "s/EDITOR_COMMIT/$(git -C scratch-editor rev-parse HEAD)/g" site/index.html
           cp -r scratch-editor/packages/scratch-gui/build site/editor
           cd site/editor
           rm -f standalone.html blocks-only.html compatibility-testing.html site-maintenance.html player.html
