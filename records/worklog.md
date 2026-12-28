@@ -2265,3 +2265,18 @@
   3.32.0は大元のScratchの版のため、jtBrickTilesの版に見えない形にしています。アプリ名（`productName`）は、設定の保存先も決めているため変えていません。
 - **確認**：メインプロセスをビルドし直して起動し、タイトルバーの表記を確かめました。
 - クローン先の既定の名前は `jtBrickTilesRepos` に変更済みのため、以前からのPCに残る `jtScratchRepos` はそのままにします（ユーザー）。
+
+### 配布フォルダーの場所と入り口の名前（s3h `dd2fbb3`、scratch-editor `b91cfa464`）
+
+- **変えたこと**：配布フォルダーを、s3hの中の `jtS3H-win32-x64` から、クローン先の直下の `jtBrickTiles-win32-x64` に変えました。入り口は `jtS3H.exe` から
+  `jtBrickTiles.exe` になります。配布フォルダーはシステム全体のもので、s3hのものではないためです（ユーザーの提案）。
+  - s3hのアプリの名前とタスクトレイの表示は `jtS3H` のままで、組み立てるときにファイル名だけを変えます。
+  - 組み立ては一時フォルダーで行い、完成してから入れ替えます。途中で失敗しても、前の配布フォルダーが残ります。
+  - 実行中かどうかの確認は、s3hの `package-windows.ps1 -CheckRunning` から、jtBrickTilesの `scripts/windows-check-running.ps1` に移しました。
+  - s3hをソースから直接動かすとき（`npm start`）は、scratch-desktopの `dist/win-unpacked` のDesktopを起動します。起動時のログのアプリ名も、実際の `Scratch 3.exe` に直しました。
+  - `jtBrickTiles repos delete` は、配布フォルダーを消しません（ユーザー）。
+- Meshを使うPCでは、exeの場所と名前が変わるため、Windowsのファイアウォールの許可が改めて要ります。
+- **確認**：`build dist` が約15分で成功し、前の配布フォルダーとの違いは、入り口の名前と変更したファイルだけでした。`jtBrickTiles.exe` でDesktopが起動してjtS3Hとつながること、
+  閉じるとプロセスが残らないこと、起動中は `build s3h` がビルドの前に止まることを確かめました。タイトルバーの新しい表記も出ました。
+  jtBrickTilesのテスト57件、s3hの `npm test` 193件とPythonのテスト22件、micro:bit (UART) の単体テスト134件とESLintに合格しました。
+- s3hの終了の検出のテストが、時間切れで失敗することがありました。検出には正常でも3.3〜4.4秒かかり、5秒の上限に余裕がなかったため、上限を約15秒に延ばしました。

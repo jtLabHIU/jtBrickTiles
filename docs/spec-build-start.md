@@ -30,12 +30,15 @@
   `--refresh` では、editorの `--refresh` と同じworkspaceをビルドします。`--rebuild` は受け付けません。
 - `build dist`：`build desktop --refresh` と同じ処理のあと、Desktopの `dist/win-unpacked` を作り、s3hと合わせて配布フォルダーを作ります。
 - `build s3h`：既存のDesktopの `dist/win-unpacked` とs3hを合わせて、配布フォルダーを作ります。Desktopはビルドしません。
-- 配布フォルダーは `s3h/jtS3H-win32-x64` で、既存のものは上書きします。その中のアプリが実行中の場合は、ビルドを始める前にエラーにします。
+- 配布フォルダーは `repos/jtBrickTiles-win32-x64`（クローン先の直下）で、既存のものは置き換えます。その中のアプリが実行中の場合は、ビルドを始める前にエラーにします。
+  - 入り口は `jtBrickTiles.exe` です。中身はjtS3Hで、Desktopを起動します。s3hのアプリの名前は `jtS3H` のままで、組み立てるときにファイル名だけを変えます。
+  - jtBrickTilesのリポジトリの中には置きません。WSL側のファイルシステムで、Windowsの `cmd.exe` が作業フォルダーにできないためです。
 - 配布フォルダーは、次の順に作ります。
-  1. `scripts/assemble-dist.sh --check` で、同梱するもの（Desktopの `dist/win-unpacked` と、`pxt-jtbricktiles` の `microbit/` のプログラム）がそろっているかを確かめます。
-     不足していれば、既存の配布フォルダーを変えずにエラーにします。`build dist` では、時間のかかるビルドの前にも `microbit/` を確かめます（`--check-programs`）。
-  2. s3hの `scripts/build.command --overwrite` で、jtS3Hのアプリと外部アプリの検証とパッケージ作りを行います。既存の配布フォルダーは、ここで置き換わります。
-  3. `scripts/assemble-dist.sh` で、`microbit/` のUART版・GATT版（確認用の `jtbricktiles-gatt-check` は除く）とDesktopを加えます。
+  1. `scripts/assemble-dist.sh --check` で、既存の配布フォルダーが実行中でないことと、同梱するもの（Desktopの `dist/win-unpacked` と、`pxt-jtbricktiles` の `microbit/` のプログラム）がそろっていることを確かめます。
+     問題があれば、何もビルドせずにエラーにします。`build dist` では、時間のかかるビルドの前にも、実行中でないことと `microbit/` を確かめます（`--check-start`）。
+  2. s3hの `scripts/build.command --overwrite` で、jtS3Hのアプリと外部アプリの検証とパッケージ作りを行います（`s3h/jtS3H-win32-x64`）。
+  3. `scripts/assemble-dist.sh` で、s3hのパッケージを `repos/` の一時フォルダーに移し、`microbit/` のUART版・GATT版（確認用の `jtbricktiles-gatt-check` は除く）と
+     Desktopを加えます。完成してから既存の配布フォルダーと入れ替えるため、途中で失敗しても前の配布フォルダーが残ります。
   他者への再配布時には、別途ライセンスと対応ソースの条件を確認します。
 
 ## start

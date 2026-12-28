@@ -1,20 +1,47 @@
 #!/usr/bin/env bash
-# Put the Desktop build and the micro:bit programs into the jtS3H package that s3h has made.
-#   assemble-dist.sh --check-programs   only check the micro:bit programs, before Desktop is built
-#   assemble-dist.sh --check            only check everything that is put into the package
-#   assemble-dist.sh                    check and assemble
+# Assemble the distribution folder, repos/jtBrickTiles-win32-x64, from the jtS3H package that s3h
+# has made, the Desktop build and the micro:bit programs.
+#   assemble-dist.sh --check-start   check, before Desktop is built, that the existing folder is not
+#                                    in use and that the micro:bit programs are ready
+#   assemble-dist.sh --check         check also that the Desktop build is ready
+#   assemble-dist.sh                 check and assemble
 addon_name="jtBrickTiles"
 addon_dir="$ETROBO_ADDON/$addon_name"
 desktop_output="$addon_dir/repos/scratch-desktop/dist/win-unpacked"
 microbit_dir="$addon_dir/repos/pxt-jtbricktiles/microbit"
 package_dir="$addon_dir/repos/s3h/jtS3H-win32-x64"
+dist_dir="$addon_dir/repos/$addon_name-win32-x64"
 # The check program (jtbricktiles-gatt-check) is for development and is not shipped.
 programs="jtbricktiles-uart jtbricktiles-gatt"
 
-if [ "$#" -gt 1 ] || { [ "$#" == "1" ] && [ "$1" != "--check-programs" ] && [ "$1" != "--check" ]; }; then
-    echo "Error: usage: assemble-dist.sh [--check-programs|--check]" >&2
+if [ "$#" -gt 1 ] || { [ "$#" == "1" ] && [ "$1" != "--check-start" ] && [ "$1" != "--check" ]; }; then
+    echo "Error: usage: assemble-dist.sh [--check-start|--check]" >&2
     exit 1
 fi
+
+# Refuse to replace the existing folder while its applications are running.
+check_not_running() {
+    local checker_windows dist_windows
+    if [ -L "$dist_dir" ] || { [ -e "$dist_dir" ] && [ ! -d "$dist_dir" ]; }; then
+        echo "Error: Refusing to replace a link or non-directory: $dist_dir" >&2
+        return 1
+    fi
+    if [ ! -d "$dist_dir" ]; then return 0; fi
+    if [ "$(command -v powershell.exe)" == "" ] || [ "$(command -v wslpath)" == "" ]; then
+        echo "Error: powershell.exe and wslpath are required to check the existing distribution folder." >&2
+        return 1
+    fi
+    if ! checker_windows="$(wslpath -w "$addon_dir/scripts/windows-check-running.ps1")" ||
+       ! dist_windows="$(wslpath -w "$dist_dir")"; then
+        echo "Error: Could not convert the paths to check the existing distribution folder." >&2
+        return 1
+    fi
+    if ! powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$checker_windows" -Directory "$dist_windows"; then
+        echo "Error: The existing distribution folder cannot be replaced: $dist_dir" >&2
+        return 1
+    fi
+}
+if ! check_not_running; then exit 1; fi
 
 # The programs are shipped as hex files, with their notices.
 for program in $programs; do
@@ -26,7 +53,7 @@ for program in $programs; do
         fi
     done
 done
-if [ "$1" == "--check-programs" ]; then exit 0; fi
+if [ "$1" == "--check-start" ]; then exit 0; fi
 
 if [ ! -f "$desktop_output/Scratch 3.exe" ]; then
     echo "Error: Windows Scratch Desktop build not found: $desktop_output" >&2
@@ -35,31 +62,54 @@ if [ ! -f "$desktop_output/Scratch 3.exe" ]; then
 fi
 if [ "$1" == "--check" ]; then exit 0; fi
 
-# s3h makes a new package each time, so nothing of an earlier one may be left.
 if [ ! -f "$package_dir/jtS3H.exe" ]; then
     echo "Error: jtS3H package not found: $package_dir" >&2
     exit 1
 fi
-for name in microbit win-unpacked; do
-    if [ -e "$package_dir/$name" ] || [ -L "$package_dir/$name" ]; then
-        echo "Error: Unexpected $name in the jtS3H package: $package_dir/$name" >&2
-        exit 1
-    fi
-done
 
-if ! mkdir -- "$package_dir/microbit"; then
-    echo "Error: Could not create $package_dir/microbit." >&2
+# Assemble in a temporary folder on the same drive, so that a failure keeps the existing folder.
+if ! work_dir="$(mktemp -d "$addon_dir/repos/.$addon_name-build-XXXXXX")"; then
+    echo "Error: Could not create a temporary folder in $addon_dir/repos." >&2
+    exit 1
+fi
+trap 'rm -rf -- "$work_dir"' EXIT
+new_dir="$work_dir/package"
+if ! mv -T -- "$package_dir" "$new_dir"; then
+    echo "Error: Could not move the jtS3H package: $package_dir" >&2
+    exit 1
+fi
+# jtS3H starts Desktop, so it is the entrance of the whole system in the distribution folder.
+if ! mv -T -- "$new_dir/jtS3H.exe" "$new_dir/$addon_name.exe"; then
+    echo "Error: Could not rename jtS3H.exe to $addon_name.exe." >&2
+    exit 1
+fi
+if ! mkdir -- "$new_dir/microbit"; then
+    echo "Error: Could not create the microbit folder." >&2
     exit 1
 fi
 for program in $programs; do
-    if ! cp -R -- "$microbit_dir/$program" "$package_dir/microbit/"; then
-        echo "Error: Could not copy the micro:bit program $program to $package_dir." >&2
+    if ! cp -R -- "$microbit_dir/$program" "$new_dir/microbit/"; then
+        echo "Error: Could not copy the micro:bit program: $program" >&2
         exit 1
     fi
 done
-# jtS3H starts the Desktop in win-unpacked next to it.
-if ! cp -R -- "$desktop_output" "$package_dir/win-unpacked"; then
-    echo "Error: Could not copy Scratch Desktop to $package_dir." >&2
+if ! cp -R -- "$desktop_output" "$new_dir/win-unpacked"; then
+    echo "Error: Could not copy Scratch Desktop: $desktop_output" >&2
     exit 1
 fi
-echo "Distribution folder created: $package_dir"
+
+# Replace the existing folder only now; it may have been started in the meantime.
+if ! check_not_running; then exit 1; fi
+if [ -d "$dist_dir" ] && ! mv -T -- "$dist_dir" "$work_dir/previous"; then
+    echo "Error: Could not replace the existing distribution folder: $dist_dir" >&2
+    exit 1
+fi
+if ! mv -T -- "$new_dir" "$dist_dir"; then
+    echo "Error: Could not create the distribution folder: $dist_dir" >&2
+    if [ -d "$work_dir/previous" ] && ! mv -T -- "$work_dir/previous" "$dist_dir"; then
+        trap - EXIT
+        echo "The previous one is left in $work_dir/previous." >&2
+    fi
+    exit 1
+fi
+echo "Distribution folder created: $dist_dir"

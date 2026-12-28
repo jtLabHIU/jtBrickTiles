@@ -19,7 +19,6 @@
 
 ## ビルド・配布・依存関係
 
-- **s3hの起動時のログのアプリ名**：`src/startup.js` は `Scratch 3.exe` を起動するが、ログには `Scratch Desktop.exe` と出る（動作に影響はない）。
 
 ## Bluetooth（s3h）
 

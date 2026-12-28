@@ -256,16 +256,18 @@ it to pick up source changes.
 These commands do not make a distribution package.
 
 `build dist` refreshes the editor workspaces and Desktop, produces a Windows
-unpacked Desktop, then packages s3h with it in `s3h/jtS3H-win32-x64`.
+unpacked Desktop, then packages s3h and assembles the distribution folder
+`jtBrickTiles-win32-x64` in the directory that holds the repositories (the target
+of the `repos` link). Run `jtBrickTiles.exe` in it to start jtS3H and Desktop.
 `build s3h` packages s3h with the existing
 `scratch-desktop/dist/win-unpacked` instead; it does not rebuild Desktop. Both
-replace the existing `jtS3H-win32-x64` output. If that package is running, they
+replace the existing distribution folder. If its applications are running, they
 stop before building and leave it unchanged; close it and try again. They produce a directory, not
 an installer. s3h validates and packages its own application, WiFiManager and
 ffplay with their licenses (see the [s3h README](repos/s3h/README.md)); jtBrickTiles
 then adds Desktop and the micro:bit programs of pxt-jtbricktiles
 (`microbit/jtbricktiles-uart` and `microbit/jtbricktiles-gatt`). If any of these is
-missing, the build stops and keeps the existing package. The output is
+missing, the build stops and keeps the existing folder. The output is
 for your own use; before sharing it, see [License](#license). If the Electron executable required by `start s3h` is missing,
 run `jtBrickTiles install` to prepare it. Desktop packaging invokes
 electron-builder's native dependency rebuild and may modify its dependencies.
@@ -372,7 +374,7 @@ repositories and applications it installs have their own licenses:
 - s3h and pxt-jtbricktiles: MIT License
 - WiFiManager and ffplay, downloaded for s3h: MIT License and GPL v3
 
-The built output, such as `jtS3H-win32-x64`, is meant for use on the computer
+The built output, such as `jtBrickTiles-win32-x64`, is meant for use on the computer
 of the person who built it. Before giving it to others, you must meet the
 licenses' requirements, such as providing the corresponding source code, and
 follow the Scratch trademark policy; the build does not prepare what is needed

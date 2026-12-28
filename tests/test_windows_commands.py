@@ -438,8 +438,9 @@ class WindowsCommandsTests(unittest.TestCase):
     def test_s3h_and_dist_create_combined_package(self):
         microbit, desktop_output = self.prepare_dist()
         s3h = self.desktop.parent / "s3h"
-        package = s3h / "jtS3H-win32-x64"
-        self.environment["PACKAGE"] = str(package)
+        built = s3h / "jtS3H-win32-x64"
+        package = self.desktop.parent / "jtBrickTiles-win32-x64"
+        self.environment["PACKAGE"] = str(built)
         s3h.mkdir()
         (s3h / "scripts").mkdir()
         (s3h / "scripts/build.command").write_text(
@@ -452,35 +453,40 @@ class WindowsCommandsTests(unittest.TestCase):
         calls = (self.root / "calls").read_text()
         self.assertIn("s3h-build --overwrite\n", calls)
         self.assertNotIn("editor-build", calls)
-        # The package has Desktop and the micro:bit programs, but not the check program.
+        # The jtS3H package becomes the distribution folder, with the entrance named after the whole system.
+        self.assertFalse(built.exists())
+        self.assertTrue((package / "jtBrickTiles.exe").is_file())
+        self.assertFalse((package / "jtS3H.exe").exists())
+        # The folder has Desktop and the micro:bit programs, but not the check program.
         self.assertEqual((package / "win-unpacked/Scratch 3.exe").read_bytes(), b"desktop")
         self.assertEqual(sorted(path.name for path in (package / "microbit").iterdir()),
                          ["jtbricktiles-gatt", "jtbricktiles-uart"])
         for name in ("jtbricktiles-uart-v2.hex", "licenses/Apache-2.0.txt", "main.ts"):
             self.assertEqual((package / "microbit/jtbricktiles-uart" / name).read_text(), name)
 
+        # The existing folder is replaced, not merged.
+        (package / "marker").touch()
         (self.root / "calls").unlink()
         result = self.run_command("build", "dist")
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = (self.root / "calls").read_text()
         self.assertIn("editor-build --refresh --link", calls)
+        self.assertFalse((package / "marker").exists())
         self.assertLess(calls.index("-Action package-dir"), calls.index("s3h-build"))
 
-        # A running package stops build dist before anything is built.
-        (self.root / "calls").unlink()
-        result = self.run_command("build", "dist")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        calls = (self.root / "calls").read_text()
-        self.assertLess(calls.index("-CheckRunning"), calls.index("editor-build"))
+        # A running distribution folder stops both before anything is built.
+        self.assertLess(calls.index("-Directory"), calls.index("editor-build"))
         self.mock("powershell.exe", 'printf "%s\\n" "$*" >> "$CALLS"; exit 1')
-        (self.root / "calls").unlink()
-        result = self.run_command("build", "dist")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("nothing was built", result.stderr)
-        calls = (self.root / "calls").read_text()
-        self.assertIn("-CheckRunning", calls)
-        self.assertNotIn("editor-build", calls)
-        self.assertNotIn("s3h-build", calls)
+        for target in ("s3h", "dist"):
+            (self.root / "calls").unlink()
+            result = self.run_command("build", target)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("cannot be assembled", result.stderr)
+            calls = (self.root / "calls").read_text()
+            self.assertIn("-Directory", calls)
+            self.assertNotIn("editor-build", calls)
+            self.assertNotIn("s3h-build", calls)
+            self.assertTrue((package / "jtBrickTiles.exe").is_file())
         self.mock("powershell.exe", 'printf "%s\\n" "$*" >> "$CALLS"')
 
         # A missing file stops before anything is built, and keeps the existing package.
@@ -504,10 +510,18 @@ class WindowsCommandsTests(unittest.TestCase):
         self.assertTrue((package / "marker").exists())
         (desktop_output / "Scratch 3.exe").write_bytes(b"desktop")
 
-        # Desktop is never merged into an earlier copy.
+        # A failure while assembling keeps the existing folder and leaves no temporary folder.
         result = self.run_command("assemble-dist.sh")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Unexpected microbit", result.stderr)
+        self.assertIn("jtS3H package not found", result.stderr)
+        built.mkdir()
+        (built / "jtS3H.exe").touch()
+        (built / "microbit").mkdir()
+        result = self.run_command("assemble-dist.sh")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Could not create the microbit folder", result.stderr)
+        self.assertTrue((package / "marker").exists())
+        self.assertFalse(list(self.desktop.parent.glob(".jtBrickTiles-build-*")))
 
         self.environment["FAIL_S3H_BUILD"] = "yes"
         result = self.run_command("build", "s3h")
@@ -540,6 +554,52 @@ class WindowsCommandsTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("port 8601 is unavailable", result.stderr)
         self.assertNotIn("-Action workspace-start", (self.root / "calls").read_text())
+
+    @unittest.skipUnless(
+        shutil.which("powershell.exe") and shutil.which("wslpath"),
+        "Windows PowerShell and wslpath are required",
+    )
+    def test_running_check_finds_a_running_executable(self):
+        def windows(command):
+            return subprocess.check_output(["powershell.exe", "-NoProfile", "-Command", command], text=True).strip()
+
+        def wsl(option, path):
+            return subprocess.check_output(["wslpath", option, str(path)], text=True).strip()
+
+        with tempfile.TemporaryDirectory(
+            prefix="jtbricktiles running ", dir=wsl("-u", windows("[Console]::Write($env:TEMP)")),
+        ) as directory:
+            executable = Path(directory) / "win-unpacked/Test App.exe"
+            executable.parent.mkdir()
+            shutil.copyfile(Path(wsl("-u", windows("[Console]::Write($env:SystemRoot)"))) / "System32/cmd.exe", executable)
+            executable.chmod(0o755)
+
+            def check():
+                return subprocess.run(
+                    ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                     wsl("-w", ROOT / "scripts/windows-check-running.ps1"), "-Directory", wsl("-w", directory)],
+                    capture_output=True, text=True, errors="replace", timeout=30,
+                )
+
+            process = subprocess.Popen([str(executable), "/d", "/k", "echo ready"],
+                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            try:
+                self.assertTrue(process.stdout.readline())
+                result = check()
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("Test App.exe", result.stderr)
+            finally:
+                process.stdin.write(b"exit\r\n")
+                process.stdin.close()
+                process.wait(timeout=30)
+                process.stdout.close()
+            # Windows may take a moment to release the executable.
+            for _ in range(20):
+                result = check()
+                if result.returncode == 0:
+                    break
+                time.sleep(0.5)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     @unittest.skipUnless(
         shutil.which("powershell.exe") and shutil.which("wslpath"),

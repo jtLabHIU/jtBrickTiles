@@ -22,7 +22,7 @@
 
 ## クローン先の削除の仕様
 
-- `jtBrickTiles repos delete` は、y/Nの確認のうえで、指定された場所のscratch-editor・scratch-desktop・s3h・pxt-jtbricktilesだけを削除します。生成物やGit管理外のファイルも含みます。それ以外のファイルは残し、空になった場合だけその場所自体も削除します。
+- `jtBrickTiles repos delete` は、y/Nの確認のうえで、指定された場所のscratch-editor・scratch-desktop・s3h・pxt-jtbricktilesだけを削除します。生成物やGit管理外のファイルも含みます。それ以外のファイルは、配布フォルダー（`jtBrickTiles-win32-x64`）も含めて残し、空になった場合だけその場所自体も削除します。
 - `repos` のリンク先と同じ場所、その上位、その配下を指定された場合はエラーにします。
 - 未コミットの変更、未pushのコミット、stash、途中のGit操作、別のworktreeがある場合は、内容を表示してエラーにし、何も削除しません。未pushの判定は手元の追跡ブランチで行い、外部通信は行いません。
 - `build`・`start` の実行中や、端末がない場合もエラーにします。
