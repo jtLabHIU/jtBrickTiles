@@ -24,7 +24,7 @@ class WindowsCommandsTests(unittest.TestCase):
         self.addon = self.root / "jtBrickTiles"
         self.scripts = self.addon / "scripts"
         self.scripts.mkdir(parents=True)
-        for name in ("build", "build-editor.sh", "start", "operation-locks.sh",
+        for name in ("build", "build-editor.sh", "assemble-dist.sh", "start", "operation-locks.sh",
                      "windows-npm.sh", "windows-npm.ps1", "windows-environment.ps1", "windows-stop.ps1",
                      "windows-port-check.ps1", "windows-process-tree.ps1",
                      "windows-s3h-watch.ps1", "setup-windows-node.ps1"):
@@ -420,19 +420,44 @@ class WindowsCommandsTests(unittest.TestCase):
         self.assertIn("requires a repository on a Windows drive", result.stdout)
         self.assertEqual((self.root / "calls").read_text().splitlines(), ["editor-build --rebuild --link"])
 
+    def prepare_dist(self):
+        """Create the micro:bit programs and the Desktop build that are put into the jtS3H package."""
+        microbit = self.desktop.parent / "pxt-jtbricktiles/microbit"
+        for program in ("jtbricktiles-uart", "jtbricktiles-gatt"):
+            (microbit / program / "licenses").mkdir(parents=True)
+            for name in (f"{program}-v1.hex", f"{program}-v2.hex", "README.md", "THIRD_PARTY_NOTICES.md",
+                         "licenses/Apache-2.0.txt", "main.ts"):
+                (microbit / program / name).write_text(name)
+        (microbit / "jtbricktiles-gatt-check").mkdir()
+        (microbit / "jtbricktiles-gatt-check/main.ts").write_text("check")
+        output = self.desktop / "dist/win-unpacked"
+        output.mkdir(parents=True)
+        (output / "Scratch 3.exe").write_bytes(b"desktop")
+        return microbit, output
+
     def test_s3h_and_dist_create_combined_package(self):
+        microbit, desktop_output = self.prepare_dist()
         s3h = self.desktop.parent / "s3h"
+        package = s3h / "jtS3H-win32-x64"
+        self.environment["PACKAGE"] = str(package)
         s3h.mkdir()
         (s3h / "scripts").mkdir()
         (s3h / "scripts/build.command").write_text(
             'printf "s3h-build %s\\n" "$*" >> "$CALLS"\n'
             'if [ "$FAIL_S3H_BUILD" == "yes" ]; then echo "s3h failure" >&2; exit 1; fi\n'
+            'rm -rf "$PACKAGE"; mkdir "$PACKAGE"; touch "$PACKAGE/jtS3H.exe"\n'
         )
         result = self.run_command("build", "s3h")
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = (self.root / "calls").read_text()
-        self.assertIn(f"s3h-build --overwrite {self.addon / 'repos/scratch-desktop/dist/win-unpacked'}", calls)
+        self.assertIn("s3h-build --overwrite\n", calls)
         self.assertNotIn("editor-build", calls)
+        # The package has Desktop and the micro:bit programs, but not the check program.
+        self.assertEqual((package / "win-unpacked/Scratch 3.exe").read_bytes(), b"desktop")
+        self.assertEqual(sorted(path.name for path in (package / "microbit").iterdir()),
+                         ["jtbricktiles-gatt", "jtbricktiles-uart"])
+        for name in ("jtbricktiles-uart-v2.hex", "licenses/Apache-2.0.txt", "main.ts"):
+            self.assertEqual((package / "microbit/jtbricktiles-uart" / name).read_text(), name)
 
         (self.root / "calls").unlink()
         result = self.run_command("build", "dist")
@@ -442,7 +467,6 @@ class WindowsCommandsTests(unittest.TestCase):
         self.assertLess(calls.index("-Action package-dir"), calls.index("s3h-build"))
 
         # A running package stops build dist before anything is built.
-        (s3h / "jtS3H-win32-x64").mkdir()
         (self.root / "calls").unlink()
         result = self.run_command("build", "dist")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -457,6 +481,33 @@ class WindowsCommandsTests(unittest.TestCase):
         self.assertIn("-CheckRunning", calls)
         self.assertNotIn("editor-build", calls)
         self.assertNotIn("s3h-build", calls)
+        self.mock("powershell.exe", 'printf "%s\\n" "$*" >> "$CALLS"')
+
+        # A missing file stops before anything is built, and keeps the existing package.
+        (package / "marker").touch()
+        hex_file = microbit / "jtbricktiles-gatt/jtbricktiles-gatt-v2.hex"
+        hex_file.unlink()
+        for target in ("s3h", "dist"):
+            (self.root / "calls").unlink(missing_ok=True)
+            result = self.run_command("build", target)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("jtbricktiles-gatt-v2.hex", result.stdout + result.stderr)
+            calls = (self.root / "calls").read_text() if (self.root / "calls").exists() else ""
+            self.assertNotIn("editor-build", calls)
+            self.assertNotIn("s3h-build", calls)
+            self.assertTrue((package / "marker").exists())
+        hex_file.write_text("hex")
+        (desktop_output / "Scratch 3.exe").unlink()
+        result = self.run_command("build", "s3h")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Scratch Desktop build not found", result.stdout)
+        self.assertTrue((package / "marker").exists())
+        (desktop_output / "Scratch 3.exe").write_bytes(b"desktop")
+
+        # Desktop is never merged into an earlier copy.
+        result = self.run_command("assemble-dist.sh")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unexpected microbit", result.stderr)
 
         self.environment["FAIL_S3H_BUILD"] = "yes"
         result = self.run_command("build", "s3h")

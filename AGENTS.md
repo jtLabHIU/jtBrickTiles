@@ -18,6 +18,7 @@
 - `scripts/activate` は `.nvmrc` に指定されたNode.jsを有効化し、対話シェルを起動します。
 - `scripts/build` はeditor、s3h、Desktop、配布物を対象にビルドします。
 - `scripts/build-editor.sh` はGUIと指定された関連workspaceをビルドし、必要に応じてDesktopにリンクします。
+- `scripts/assemble-dist.sh` は、s3hが作ったjtS3Hのパッケージに、Desktopとmicro:bitのプログラムを加えて配布フォルダーにします。
 - `scripts/start` はeditor、s3h、Desktopを対象に開発用の実行を開始します。
 - `scripts/repos` はscratch-editor、scratch-desktop、s3h、pxt-jtbricktilesとjtBrickTiles自体を、それぞれの追跡先とfast-forwardだけでpull・pushします。クローン先の切り替え（`switch`）と、使っていないクローン先の削除（`delete`）も行います。
 - `scripts/operation-locks.sh` は対象ごとの同時実行を制限します。
@@ -27,9 +28,10 @@
 - `repos/` は、クローン先の場所にかかわらず内部スクリプトが同じパスで外部リポジトリを参照できるようにするシンボリックリンクです。リポジトリ本体はこのディレクトリにコミットしません。
 - `logs/` はインストールおよびビルドのログ配置先です。
 - `docs/` は、作業に応じて読む仕様と注意の配置先です（「作業に応じて読む文書」）。
+- `tests/` は回帰テストの配置先です。`tests/device/` は、実機で確かめるためのsb3と、それを作るスクリプトの配置先です。
 - `pages/` は、GitHub Pagesで公開する最初のページです。
 - `.github/workflows/pages.yml` は、GitHub Pagesに配信するワークフローです。「Actions」の画面から手動で実行します。
-- `records/` は開発記録の配置先です。`records/backlog.md` はこれから実施する事項、`records/worklog.md` は対応した事項の記録です。`records/handoff.md` は次のセッションへの引き継ぎで、ある場合だけ置かれます（「セッションの引き継ぎ」）。`records/migration/` は旧版から現行版への移行段階の記録（アーカイブ）と移行用の素材で、以後は更新しません。
+- `records/` は開発記録の配置先です。`records/backlog.md` はこれから実施する事項、`records/worklog.md` は対応した事項の記録です。`records/handoff.md` は次のセッションへの引き継ぎで、ある場合だけ置かれます（「セッションの引き継ぎ」）。`records/archive/` は、以後は更新しない過去の記録の配置先です。`records/migration/` は旧版から現行版への移行段階の記録（アーカイブ）と移行用の素材で、以後は更新しません。
 
 内部スクリプトは、外部リポジトリを次の固定パスから参照します。実際のクローン先は `repos/` のリンク先です。
 
@@ -63,13 +65,14 @@ Windows側での実行を優先し、Ubuntu側での実行方法や依存関係�
 
 各リポジトリの責務は次のとおりです。
 
-- jtBrickTiles: 環境の準備・有効化と、build・startの制御。
+- jtBrickTiles: 環境の準備・有効化、build・startの制御、配布フォルダーの組み立て、公開ページ、実機で確かめるためのプロジェクト。
 - scratch-editor: GUI・VMと、拡張機能（jtMesh、jtTello、jtHTTP、micro:bit (GATT)、micro:bit (UART)）。デバイスから受け取った値の意味の解釈も、拡張機能で行います。
   s3hを使わずにブラウザからデバイスへ直接つなぐ場合（Web Serialなど）は、行の区切りや命令と返答の対応付け、送り直しなど、通信の都合による処理も行います。
 - scratch-desktop: Desktopアプリ。よほどのことがない限り変更せず、変更が必要と考える場合はまずユーザーに提案する。
-- s3h: jtS3H本体（micro:bitのBluetooth、Tello、Mesh、Wi-Fiなどの通信）、外部アプリの準備、配布フォルダーの検証と組み立て、Bluetoothで使うmicro:bitのプログラム。
+- s3h: jtS3H本体（micro:bitのBluetooth、Tello、Mesh、Wi-Fiなどの通信）と外部アプリの、準備とパッケージ作り。
   拡張機能との分担の詳細は、s3hの `AGENTS.md` にあります。
-- pxt-jtbricktiles: 使う人のmicro:bitのプログラムに取り込むMakeCodeの拡張機能。micro:bit側での命令の実行と、Scratchとのメッセージのやりとりを行います。
+- pxt-jtbricktiles: micro:bitの中で動くもの。使う人のプログラムに取り込むMakeCodeの拡張機能（命令の実行と、Scratchとのメッセージのやりとり）と、
+  Bluetoothで使うmicro:bitのプログラムとhex（`microbit/`）です。
   MakeCodeがGitHubから直接取り込むため、jtBrickTilesの `build`・`start` の対象にはしません。
 
 `AGENTS.md` と `docs/` の文書を、あわせて「AGENTS.md群」と呼びます。s3hの `AGENTS.md` も含みます。AGENTS.md群は必要に応じて更新してよいが、更新する前に方針をユーザーに確認する。
@@ -88,7 +91,7 @@ Windows側での実行を優先し、Ubuntu側での実行方法や依存関係�
 | scratch-editorの変更・テスト・コミット | [docs/scratch-editor.md](docs/scratch-editor.md) |
 | s3hの変更・テスト・コミット | [repos/s3h/AGENTS.md](repos/s3h/AGENTS.md) |
 
-`build`・`start` の過去の検証の経緯は [records/build-start-verification.md](records/build-start-verification.md) にあります。
+`build`・`start` の過去の検証の経緯は [records/archive/build-start-verification.md](records/archive/build-start-verification.md) にあります。
 
 ## セッションの引き継ぎ
 

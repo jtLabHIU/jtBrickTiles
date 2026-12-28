@@ -19,7 +19,6 @@
 
 ## ビルド・配布・依存関係
 
-- **pxt-jtbricktilesの定期実行の確認**：`check.yml` の毎週月曜9時17分ごろの実行が、2026-12-28に初めて動いたかを、GitHubの「Actions」で見る。
 - **s3hの起動時のログのアプリ名**：`src/startup.js` は `Scratch 3.exe` を起動するが、ログには `Scratch Desktop.exe` と出る（動作に影響はない）。
 
 ## Bluetooth（s3h）
@@ -228,7 +227,7 @@
      - 【決定】ワークフローをjtBrickTilesのリポジトリに置き、scratch-editorの `jtBrickTiles` ブランチを取り出してビルドし、手動の実行で配信する。
        scratch-editorのActionsは有効にしない。URLは `https://jtlabhiu.github.io/jtBrickTiles/` になる
      - 【決定】進める順番：(1) jtBrickTilesのPagesの配信元を「GitHub Actions」にする、(2) 最初のページだけを配信するワークフローを作る、
-       (3) editorのビルドと配信を加える、(4) 公開ページで動作を確かめる、(5) ChromeBookでWeb Serialを試す。(1)〜(4)は済み（worklogの2026-12-28）
+       (3) editorのビルドと配信を加える、(4) 公開ページで動作を確かめる、(5) ChromeBookでWeb Serialを試す。(1)〜(5)は済み（worklogの2026-12-28）
      - 名前とロゴ：Scratchの[商標ガイドライン](https://mitscratch.freshdesk.com/en/support/solutions/articles/4000232107-scratch-trademark-guidelines)
        （2026-09-14更新）は、許可なく製品・アプリ・組織・ドメインなどの名前に `Scratch` を使うことと、改変版のアイコンやブランドにロゴやネコを使うことを禁じている
        （非公式ツールの名前の悪い例に `ScratchPro` がある）。名前は `jtBrickTiles` に変え、タブの見出しも変えた（worklogの2026-12-27）。残るのは、左上のロゴ、タブのアイコン、最初のスプライト（ネコ）、
@@ -246,14 +245,12 @@
      足りない場合の扱いは、その結果を見て決める
    - Bluetoothの送り出しを、通知で送る独自のサービス（C++）にするかを決める（micro:bit拡張機能の見出しの既知の問題）。
      v7では、C++を含む設定のコンパイルが `legacy compile extension API is disabled` で失敗したため、v7で作れるかを先に確かめる
+   - UART版のhexの作り直しは済み（worklogの2026-12-28。`pxt-jtbricktiles` の `microbit/`）。V1でメモリーは足りた
+   - 【決定】進める順番（2026-12-28）：(1) `pxt-jtbricktiles` に `microbit/` を加える、(2) 組み立てをjtBrickTilesの `scripts/assemble-dist.sh` に、
+     sb3と作成スクリプトを `tests/device/` に移し、s3hから消し、scratch-editorの案内文を直す（pushは続けて行う）、
+     (3) `build dist` の結果を今の構成と比べる、(4) `pxt-jtbricktiles` の `AGENTS.md` を作る。(1)と(2)は済み（worklogの2026-12-28）
+     - 出力先（s3hの `jtS3H-win32-x64`）と配布フォルダーの構成は変えない。s3hだけの `npm run dist` は、Desktopとhexの入らないjtS3Hを作る
    - 【決定】責務の分割を見直す。s3hはヘルパーアプリだけにし、micro:bitの中で動くものは `pxt-jtbricktiles`、全体を組み合わせるものはjtBrickTilesが持つ
-     - `microbit/`（プログラム、hex、ライセンス文書、`make_v1.py` とそのテスト）を、s3hから `pxt-jtbricktiles` に移す。
-       MakeCodeが取り込むのは `pxt.json` の `files` のファイルだけのため、拡張機能を使う人には影響しない見込み（移したあとにMakeCodeで確かめる）
-     - 配布フォルダーの組み立て（Desktopとhexの同梱）を、s3hの `scripts/build.command` からjtBrickTilesに移す。s3hは自分のアプリと外部アプリのパッケージ作りだけを担う。
-       `microbit/` だけを先に移すとs3hが別のリポジトリのhexを探すことになるため、同時に移す
-     - 実機の確認用sb3と、それを作るスクリプト（s3hの `tests/*.sb3`・`tests/make_*_sb3.py`）を、jtBrickTilesに移す
-     - WiFiManager・ffplayと、Telloの成否の判定などは、s3hに残す
-     - 関係するテスト、README、AGENTS.md群の責務の記述、scratch-editorの案内文などにある `microbit/jtbricktiles-uart` の場所も、あわせて直す
    - `pxt-jtbricktiles` に `AGENTS.md` と `CLAUDE.md` を作る（文案はユーザーに確認する）。`microbit/` を移すと、hexの作り直しやライセンス文書の決まりも要るため。書く内容の候補：
      - `bluetooth` に依存させない。固定のhexを作るMakeCodeの版（V2はv7、V1はv4）でもコンパイルできるようにする
      - V1のメモリーの制約（「無線」との併用を必須とし、音の命令はブロックを置いたときだけ取り込む）と、V2専用の部品の印が付いた関数を直接使わないこと

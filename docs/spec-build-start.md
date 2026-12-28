@@ -1,7 +1,7 @@
 # ビルドと起動の仕様
 
 > [AGENTS.md](../AGENTS.md) から分けた文書です。`scripts/build`・`scripts/build-editor.sh`・`scripts/start` や、監視・停止の処理を変える前に読みます。
-> 検証の経緯は [build-start-verification.md](../records/build-start-verification.md) にあります。
+> 検証の経緯は [build-start-verification.md](../records/archive/build-start-verification.md) にあります。
 
 ## 共通
 
@@ -31,7 +31,11 @@
 - `build dist`：`build desktop --refresh` と同じ処理のあと、Desktopの `dist/win-unpacked` を作り、s3hと合わせて配布フォルダーを作ります。
 - `build s3h`：既存のDesktopの `dist/win-unpacked` とs3hを合わせて、配布フォルダーを作ります。Desktopはビルドしません。
 - 配布フォルダーは `s3h/jtS3H-win32-x64` で、既存のものは上書きします。その中のアプリが実行中の場合は、ビルドを始める前にエラーにします。
-- 配布フォルダーの検証と組み立てはs3h側の `scripts/build.command` に任せ、jtBrickTilesはDesktopの成果物のパスと上書きの指定を渡します。
+- 配布フォルダーは、次の順に作ります。
+  1. `scripts/assemble-dist.sh --check` で、同梱するもの（Desktopの `dist/win-unpacked` と、`pxt-jtbricktiles` の `microbit/` のプログラム）がそろっているかを確かめます。
+     不足していれば、既存の配布フォルダーを変えずにエラーにします。`build dist` では、時間のかかるビルドの前にも `microbit/` を確かめます（`--check-programs`）。
+  2. s3hの `scripts/build.command --overwrite` で、jtS3Hのアプリと外部アプリの検証とパッケージ作りを行います。既存の配布フォルダーは、ここで置き換わります。
+  3. `scripts/assemble-dist.sh` で、`microbit/` のUART版・GATT版（確認用の `jtbricktiles-gatt-check` は除く）とDesktopを加えます。
   他者への再配布時には、別途ライセンスと対応ソースの条件を確認します。
 
 ## start

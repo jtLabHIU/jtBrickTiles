@@ -1,7 +1,7 @@
 # buildとstartの検証記録
 
-> [AGENTS.md](../AGENTS.md) から移した過去の記録です。以後は更新しません。
-> 今の仕様は [spec-build-start.md](../docs/spec-build-start.md) を参照してください。
+> [AGENTS.md](../../AGENTS.md) から移した過去の記録です。以後は更新しません。
+> 今の仕様は [spec-build-start.md](../../docs/spec-build-start.md) を参照してください。
 
 # 方針と検証状況
 

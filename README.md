@@ -261,8 +261,11 @@ unpacked Desktop, then packages s3h with it in `s3h/jtS3H-win32-x64`.
 `scratch-desktop/dist/win-unpacked` instead; it does not rebuild Desktop. Both
 replace the existing `jtS3H-win32-x64` output. If that package is running, they
 stop before building and leave it unchanged; close it and try again. They produce a directory, not
-an installer. s3h owns validation and assembly of its applications and their
-licenses; see the [s3h README](repos/s3h/README.md) for details. The output is
+an installer. s3h validates and packages its own application, WiFiManager and
+ffplay with their licenses (see the [s3h README](repos/s3h/README.md)); jtBrickTiles
+then adds Desktop and the micro:bit programs of pxt-jtbricktiles
+(`microbit/jtbricktiles-uart` and `microbit/jtbricktiles-gatt`). If any of these is
+missing, the build stops and keeps the existing package. The output is
 for your own use; before sharing it, see [License](#license). If the Electron executable required by `start s3h` is missing,
 run `jtBrickTiles install` to prepare it. Desktop packaging invokes
 electron-builder's native dependency rebuild and may modify its dependencies.
