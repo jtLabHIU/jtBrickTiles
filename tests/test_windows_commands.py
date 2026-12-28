@@ -819,7 +819,8 @@ class WindowsCommandsTests(unittest.TestCase):
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                 )
                 try:
-                    for _ in range(100):
+                    # This normally takes 3 to 4.5 seconds, including the watcher's own wait of a second.
+                    for _ in range(300):
                         if log.exists() and "exited" in log.read_text():
                             break
                         if process.poll() is not None:
