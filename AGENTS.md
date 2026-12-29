@@ -13,8 +13,8 @@
 `jtBrickTiles` は、etrobo環境に棚橋研究室版Scratch3関連のリポジトリとビルド環境を追加するアドオンです。
 
 - `scripts/jtBrickTiles` はサブコマンドのディスパッチャーです。
-- `scripts/install` はリポジトリ、Node.js/nvm、OS依存パッケージを準備します。
-- `scripts/activate` は `.nvmrc` に指定されたNode.jsを有効化し、対話シェルを起動します。小文字の別名 `jtbricktiles` も、このシェルの関数として定義します。
+- `scripts/install` はリポジトリ、Node.js/nvm、OS依存パッケージを準備します。Node.jsのバージョンかクローン先が変わったときは、依存関係とDesktopも作り直します。
+- `scripts/activate` は `.nvmrc` に指定されたNode.jsを有効化し、対話シェルを起動します。小文字の別名 `jtbricktiles` も、このシェルの関数として定義します。インストールやビルドは行わず、不足があれば案内します。
 - `scripts/build` はeditor、s3h、Desktop、配布物、micro:bitのプログラムのhexを対象にビルドします。
 - `scripts/build-editor.sh` はGUIと指定された関連workspaceをビルドし、必要に応じてDesktopにリンクします。
 - `scripts/assemble-dist.sh` は、s3hが作ったjtS3Hのパッケージに、Desktopとmicro:bitのプログラムを加えて、配布フォルダー `repos/jtBrickTiles-win32-x64` を作ります。
@@ -22,6 +22,7 @@
 - `scripts/start` はeditor、s3h、Desktopを対象に開発用の実行を開始します。
 - `scripts/repos` はscratch-editor、scratch-desktop、s3h、pxt-jtbricktilesとjtBrickTiles自体を、それぞれの追跡先とfast-forwardだけでpull・pushします。クローン先の切り替え（`switch`）と、使っていないクローン先の削除（`delete`）も行います。
 - `scripts/operation-locks.sh` は対象ごとの同時実行を制限します。
+- `scripts/node-update-state.sh` は、依存関係とDesktopが今のNode.jsのバージョンとクローン先で準備済みかを調べます。
 - `scripts/repository-checks.sh` は、クローン先の切り替えと削除の前に、未コミットの変更などを調べます。
 - `scripts/rename-from-jtscratch.sh` は、jtScratchの環境をjtBrickTilesに移します。
 - Windows側の起動、変更監視、プロセス停止には `scripts/` 内のPowerShellを使用します。
@@ -174,4 +175,4 @@ jtBrickTiles activate deactivate
 ```
 
 VS Codeでは、`jtBrickTiles.code-workspace` を開くと自動タスクによって環境が有効化されます。
-この自動タスクによる有効化では、`addonman` を経由せずにワークスペースを開いた場合もクローンを行いません。
+有効化では、インストールもクローンもビルドも行いません。

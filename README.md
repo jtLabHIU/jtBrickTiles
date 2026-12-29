@@ -64,7 +64,7 @@ debugging. Logs are written separately to `logs/install_scratch-editor.log`,
 
 Only when `ETROBO_OS=win`, the installer invokes s3h's external application
 installer after preparing dependencies. This may download applications and
-install missing tools via APT; it can also occur during automatic activation.
+install missing tools via APT.
 See the [s3h README](repos/s3h/README.md) for its packages, verification,
 disk-space requirements, update procedure, and license considerations.
 Other operating systems do not install these applications.
@@ -82,37 +82,52 @@ specified; an incomplete setup does not create a new link.
 Opening `jtBrickTiles.code-workspace` includes the jtBrickTiles, scratch-editor,
 scratch-desktop, and s3h folders, starts an integrated terminal, and runs
 `jtBrickTiles activate`. This activates the Node.js version specified by
-`scratch-editor/.nvmrc` with nvm on WSL and nvm-windows. If the Windows
-version is not installed, it runs `jtBrickTiles install --no-clone` to prepare it.
-Activation through `addonman open jtBrickTiles shell` or `terminal` also uses
-`--no-clone`; directly running `jtBrickTiles activate` allows cloning. It then
-leaves an interactive shell open in the jtBrickTiles addon directory. VS Code may
+`scratch-editor/.nvmrc` with nvm on WSL and nvm-windows, and leaves an
+interactive shell open in the jtBrickTiles addon directory. `addonman open
+jtBrickTiles shell` or `terminal` and running `jtBrickTiles activate` directly do the
+same. Activation never installs, clones, or builds anything; see
+[When the environment is not ready](#when-the-environment-is-not-ready). VS Code may
 ask permission to run the automatic workspace task the first time.
 Once dependencies are installed, select the workspace TypeScript version when
 VS Code prompts you, or use `TypeScript: Select TypeScript Version` and choose
 `Use Workspace Version`. This keeps editor diagnostics aligned with the
 scratch-editor installation.
-If repositories or `.nvmrc` are missing, managed activation still opens the
-addon shell and sets its activation marker, but the required Node.js version
-cannot be activated until its version file is available.
 In the activated shell, the lowercase command `jtbricktiles` is also available
 as an alias for `jtBrickTiles`.
 
-On Windows, activation also checks the Node.js version last used to prepare
-and build the current editor and Desktop repositories. If the record is
-missing or the required version changes, activation runs `install --no-clone`
-when necessary, then runs Windows `npm rebuild --foreground-scripts` for both
-repositories and `jtBrickTiles build desktop --refresh`. The record is saved only
-after all steps succeed; a failure stops activation and the next attempt
-retries. Incomplete managed installations still open the shell without building.
+### When the environment is not ready
 
-This automatic update can access the network, require administrator
+The activated shell always opens. If something is not ready, activation explains
+the reasons and the commands to run:
+
+- When repositories, `.nvmrc`, nvm, or the Node.js version are missing, run
+  `jtBrickTiles install`, and then `jtBrickTiles activate`.
+- The same applies on Windows when the required Node.js version or the repository
+  location is not the one that the dependencies and Desktop were last prepared for,
+  for example after `repos pull` changed `.nvmrc`. Until then, `build` and `start` of
+  the editor and Desktop (and `build dist`) stop with an error.
+- When Windows PowerShell cannot be started, for example just after WSL started,
+  activation tries again twice. If it still fails, wait a while and run
+  `jtBrickTiles activate`; there is no need to install.
+- When nvm-windows cannot switch the version, check its error and run
+  `jtBrickTiles activate` again.
+
+On Windows, `jtBrickTiles install` compares the Node.js version and the repository
+location with those it last prepared. Only if they differ or there is no record, as
+in the first installation, it also runs Windows `npm rebuild --foreground-scripts`
+for the editor and Desktop repositories and `jtBrickTiles build desktop --refresh`,
+which takes a while. The record is saved only after all steps succeed; after a
+failure, run `jtBrickTiles install` again. Stop a running `start` of the editor or
+Desktop first; otherwise the installer stops before changing anything. Only one
+installation can run at a time.
+
+The installation can access the network, require administrator
 privileges, change the Windows-wide Node.js selection, and overwrite build
 outputs and logs. It does not delete `node_modules`, but `npm install` and
 `npm rebuild` can overwrite manual changes inside it. Avoid relying on such
-changes. The update does not fetch or merge repository changes, and does not
-rebuild jtS3H. Source changes without a Node.js version change do not trigger
-this update; run `jtBrickTiles build dist` when a new distribution is needed.
+changes. It does not fetch or merge changes of existing repositories, and does not
+rebuild jtS3H. Source changes without a Node.js version change do not rebuild
+Desktop; run `jtBrickTiles build dist` when a new distribution is needed.
 
 ### Certificate errors on the campus network
 
@@ -190,9 +205,9 @@ before that, the old location stays in use and the same command resumes.
 - On Windows the new location must be on a Windows drive. The Windows npm
   global link to the old GUI is removed, and the next `build desktop` registers
   the new one.
-- After switching, it activates the new location and leaves you in the activated
-  shell; on Windows this rebuilds Desktop. If the activation fails, the switch
-  remains in effect; run `jtBrickTiles activate` to retry. Reopen the VS Code
+- After switching, on Windows it rebuilds Desktop for the new location. If that
+  fails, the switch remains in effect; run `jtBrickTiles install` to retry. Finally it
+  activates the new location and leaves you in the activated shell. Reopen the VS Code
   window afterwards.
 - The old location is not deleted, and build outputs are not copied. Run `jtBrickTiles build dist` if you need the distribution,
   and delete the old location with `jtBrickTiles repos delete` after checking the

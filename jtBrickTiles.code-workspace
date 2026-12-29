@@ -38,11 +38,6 @@
 				"args": [
 					"activate"
 				],
-				"options": {
-					"env": {
-						"ETROBO_ADDON_ACTIVATION_SOURCE": "workspace"
-					}
-				},
 				"isBackground": true,
 				"problemMatcher": [],
 				"presentation": {

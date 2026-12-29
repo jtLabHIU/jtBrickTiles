@@ -22,31 +22,8 @@ elif [ "$1" == "--version" ] || [ "$1" == "version" ] || [ "$1" == "ver" ]; then
     exit 0
 fi
 
-# Select the installation mode for addonman and workspace activation.
-install_args=()
-unset no_clone
-if [ "$ETROBO_ADDON_ACTIVATION_SOURCE" == "addonman" ] || [ "$ETROBO_ADDON_ACTIVATION_SOURCE" == "workspace" ]; then
-    no_clone="no-clone"
-    install_args+=(--no-clone)
-fi
+# addonman tells where the activation comes from; it makes no difference here.
 unset ETROBO_ADDON_ACTIVATION_SOURCE
-unset install_completed incomplete_activation node_update_required update_lock_held
-# Do not install again when the installer itself starts the activation.
-if [ -n "$ETROBO_ADDON_JTBRICKTILES_INSTALLED" ]; then
-    install_completed="completed"
-fi
-unset ETROBO_ADDON_JTBRICKTILES_INSTALLED
-
-unlock_node_update() {
-    if [ -n "$update_lock_held" ]; then
-        if ! flock -u 8; then
-            echo "Error: Could not unlock the Node.js update state." >&2
-            return 1
-        fi
-        exec 8>&-
-        unset update_lock_held
-    fi
-}
 
 # Start the addon shell after setting its activation marker.
 start_activated_shell() {
@@ -55,40 +32,12 @@ start_activated_shell() {
         echo "Error: Could not access jtBrickTiles directory: $addon_dir" >&2
         exit 1
     fi
-    if ! unlock_node_update; then
-        exit 1
-    fi
     export ETROBO_ADDON_JTBRICKTILES_ACTIVATION="activated"
     # Provide the lowercase alias as a function. A file whose name differs only
     # in case would overwrite scripts/jtBrickTiles on macOS.
     jtbricktiles() { jtBrickTiles "$@"; }
     export -f jtbricktiles
     exec bash -i
-}
-
-# Allow an incomplete no-clone setup without masking installation failures.
-run_install() {
-    if [ -n "$update_lock_held" ]; then
-        if ! rm -f -- "$state_file"; then
-            echo "Error: Could not invalidate Node.js update state: $state_file" >&2
-            return 1
-        fi
-        node_update_required="required"
-    fi
-    "$addon_dir/scripts/install" "${install_args[@]}"
-    local install_status="$?"
-    if [ "$install_status" == "10" ] && [ -n "$no_clone" ]; then
-        incomplete_activation="incomplete"
-        if [ ! -s "$nvmrc_file" ]; then
-            echo "Warning: Starting the jtBrickTiles shell without activating a Node.js version." >&2
-            start_activated_shell
-        fi
-        return 0
-    fi
-    if [ "$install_status" == "0" ]; then
-        install_completed="completed"
-    fi
-    return "$install_status"
 }
 
 # deactivation
@@ -122,215 +71,140 @@ if [ "$1" == "deactivate" ] || [ "$1" == "--deactivate" ]; then
     exec bash -i
 fi
 
+# Collect what is not ready. The activation never installs or builds anything.
 scratch_editor_dir="$addon_dir/repos/scratch-editor"
 nvmrc_file="$scratch_editor_dir/.nvmrc"
+unset windows_unavailable windows_node_failed repositories_missing node_version
+install_reasons=()
 
-# Serialize activation-time installations and Windows Node updates.
-if [ "$ETROBO_OS" == "win" ]; then
-    logs_dir="$addon_dir/logs"
-    state_file="$logs_dir/node-update.state"
-    if ! mkdir -p "$logs_dir" || ! exec 8>"$logs_dir/node-update.lock" || ! flock -x 8; then
-        echo "Error: Could not lock the Node.js update state in $logs_dir." >&2
-        exit 1
-    fi
-    update_lock_held="locked"
-fi
-
-# Check all required repositories before deciding whether to install.
-unset repositories_missing
+# Check all required repositories.
 for repository in scratch-editor scratch-desktop s3h pxt-jtbricktiles; do
     repo_dir="$addon_dir/repos/$repository"
-    if [ ! -d "$repo_dir" ] || { [ ! -d "$repo_dir/.git" ] && [ ! -f "$repo_dir/.git" ]; }; then
+    if [ ! -e "$repo_dir/.git" ] ||
+       [ "$(git -C "$repo_dir" rev-parse --is-inside-work-tree 2>/dev/null)" != "true" ]; then
         repositories_missing="missing"
-    elif [ "$(git -C "$repo_dir" rev-parse --is-inside-work-tree 2>/dev/null)" != "true" ]; then
-        repositories_missing="missing"
+        install_reasons+=("The repository $repository is missing.")
     fi
 done
 
-# prepare the Git repository and Node.js environment if they are missing
-if [ ! -d "$scratch_editor_dir" ] || [ ! -f "$nvmrc_file" ] || [ -n "$repositories_missing" ]; then
-    echo "Repository or Node.js version file is missing. Preparing the environment..." >&2
-    run_install
-    if [ "$?" != "0" ]; then
-        echo "Error: jtBrickTiles install failed while preparing the environment." >&2
-        exit 1
-    fi
-fi
-
-# check the .nvmrc file exists
-if [ ! -f "$nvmrc_file" ]; then
-    echo "Error: Node.js version file not found: $nvmrc_file" >&2
-    exit 1
-fi
-
-# Invalidate the Windows Node update state before changing dependencies.
-if [ "$ETROBO_OS" == "win" ] && [ -z "$incomplete_activation" ]; then
-    editor_real="$(realpath -e -- "$scratch_editor_dir")"
-    desktop_real="$(realpath -e -- "$addon_dir/repos/scratch-desktop")"
+# Read the required Node.js version.
+if [ -s "$nvmrc_file" ]; then
     node_version="$(cat "$nvmrc_file")"
-    if [ -z "$editor_real" ] || [ -z "$desktop_real" ] || [ -z "$node_version" ]; then
-        echo "Error: Could not determine the repositories and required Node.js version." >&2
-        exit 1
-    fi
-    required_state="$(printf '%s\n%s\n%s\n' "$editor_real" "$desktop_real" "$node_version")"
-    saved_state=""
-    if [ -f "$state_file" ]; then
-        if ! saved_state="$(cat "$state_file")"; then
-            echo "Error: Could not read Node.js update state: $state_file" >&2
-            exit 1
-        fi
-    fi
-    if [ "$saved_state" != "$required_state" ]; then
-        node_update_required="required"
-        echo "Node.js update required: installing dependencies and rebuilding Windows Desktop."
-        echo "This can download packages, require administrator privileges, and replace build outputs."
-        if ! rm -f -- "$state_file"; then
-            echo "Error: Could not invalidate Node.js update state: $state_file" >&2
-            exit 1
-        fi
-        if [ -z "$install_completed" ]; then
-            "$addon_dir/scripts/install" --no-clone
-            install_status="$?"
-            if [ "$install_status" == "10" ]; then
-                incomplete_activation="incomplete"
-                echo "Warning: Skipping the Windows Desktop update until the installation is complete." >&2
-            elif [ "$install_status" != "0" ]; then
-                echo "Error: Could not prepare the Node.js update with jtBrickTiles install --no-clone." >&2
-                exit 1
-            else
-                install_completed="completed"
-            fi
-        fi
-    fi
+fi
+if [ -z "$node_version" ]; then
+    install_reasons+=("The Node.js version file is missing or empty: $nvmrc_file")
 fi
 
-# check NVM_DIR and load nvm
-if [ -z "$NVM_DIR" ]; then
-    export NVM_DIR="$HOME/.nvm"
+# Load nvm; its exit status also reports unrelated conditions, so check the command instead.
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+if [ -s "$NVM_DIR/nvm.sh" ]; then
+    . "$NVM_DIR/nvm.sh"
 fi
-if [ ! -s "$NVM_DIR/nvm.sh" ]; then
-    run_install
-    if [ "$?" != "0" ]; then
-        echo "Error: jtBrickTiles install failed while preparing the environment." >&2
-        exit 1
-    fi
-fi
-if [ ! -s "$NVM_DIR/nvm.sh" ]; then
-    echo "Error: nvm is not installed at $NVM_DIR after installation." >&2
-    exit 1
-fi
-. "$NVM_DIR/nvm.sh"
-if [ "$?" != "0" ]; then
-    echo "Error: Could not load nvm from $NVM_DIR/nvm.sh." >&2
-    exit 1
+if [ "$(command -v nvm)" == "" ]; then
+    install_reasons+=("nvm is not available in $NVM_DIR.")
+elif [ -n "$node_version" ] && ! nvm use "$node_version"; then
+    install_reasons+=("Node.js $node_version could not be activated with nvm.")
 fi
 
-# nvm use the version specified in .nvmrc
-cd "$scratch_editor_dir"
-if [ "$?" != "0" ]; then
-    echo "Error: Could not access scratch-editor directory: $scratch_editor_dir" >&2
-    exit 1
-fi
-nvm use
-if [ "$?" != "0" ]; then
-    echo "Required Node.js version is not installed or could not be activated. Running 'jtBrickTiles install'..." >&2
-    run_install
-    if [ "$?" != "0" ]; then
-        echo "Error: jtBrickTiles install failed while preparing the environment." >&2
-        exit 1
-    fi
-    cd "$scratch_editor_dir"
-    if [ "$?" != "0" ]; then
-        echo "Error: Could not access scratch-editor directory: $scratch_editor_dir" >&2
-        exit 1
-    fi
-    nvm use
-    if [ "$?" != "0" ]; then
-        echo "Error: Could not activate the Node.js version in $nvmrc_file" >&2
-        exit 1
-    fi
-fi
+# Switch the Windows Node.js version, trying again only when PowerShell could not be started.
+switch_windows_node() {
+    local script="$addon_dir/scripts/setup-windows-node.ps1"
+    local script_windows attempt status
 
-# Activate the matching Windows Node.js version when running under WSL.
-if [ "$ETROBO_OS" == "win" ]; then
     if [ "$(command -v powershell.exe)" == "" ] || [ "$(command -v wslpath)" == "" ]; then
-        echo "Error: powershell.exe and wslpath are required to activate Windows Node.js." >&2
-        exit 1
+        windows_unavailable="powershell.exe or wslpath was not found."
+        return
+    fi
+    if [ ! -f "$script" ]; then
+        windows_node_failed="The Windows Node.js setup script was not found: $script"
+        return
+    fi
+    script_windows="$(wslpath -w "$script")"
+    if [ "$?" != "0" ] || [ -z "$script_windows" ]; then
+        windows_unavailable="The path of the Windows Node.js setup script could not be converted."
+        return
     fi
 
-    powershell_script="$addon_dir/scripts/setup-windows-node.ps1"
-    if [ ! -f "$powershell_script" ]; then
-        echo "Error: Windows Node.js setup script not found: $powershell_script" >&2
-        exit 1
-    fi
-    powershell_script_windows="$(wslpath -w "$powershell_script")"
-    if [ "$?" != "0" ] || [ "$powershell_script_windows" == "" ]; then
-        echo "Error: Could not convert the Windows Node.js installer path." >&2
-        exit 1
-    fi
-
-    node_version="$(cat "$nvmrc_file")"
-    if [ "$?" != "0" ] || [ "$node_version" == "" ]; then
-        echo "Error: Could not read the Node.js version from $nvmrc_file" >&2
-        exit 1
-    fi
-
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$powershell_script_windows" -NodeVersion "$node_version" -SwitchOnly
-    if [ "$?" != "0" ]; then
-        echo "Windows Node.js $node_version is not ready. Running 'jtBrickTiles install'..." >&2
-        run_install
-        if [ "$?" != "0" ]; then
-            echo "Error: jtBrickTiles install failed while preparing Windows Node.js." >&2
-            exit 1
-        fi
-    fi
-fi
-
-# Rebuild dependencies and Desktop before recording a successful Node update.
-if [ -n "$node_update_required" ] && [ -z "$incomplete_activation" ]; then
-    if ! . "$addon_dir/scripts/windows-npm.sh"; then
-        echo "Error: Could not load the Windows npm helper." >&2
-        exit 1
-    fi
-    update_log="$logs_dir/update-node.log"
-    if ! : > "$update_log"; then
-        echo "Error: Could not write Node.js update log: $update_log" >&2
-        exit 1
-    fi
-    for repository in scratch-editor scratch-desktop; do
-        echo "Rebuilding Windows npm dependencies for $repository. Log: $update_log"
-        if ! (set -o pipefail; windows_npm "$addon_dir/repos/$repository" rebuild-dependencies 2>&1 | tee -a "$update_log"); then
-            echo "Error: Could not rebuild dependencies for $repository. See $update_log" >&2
-            exit 1
+    for attempt in 1 2 3; do
+        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$script_windows" -NodeVersion "$node_version" -SwitchOnly
+        status="$?"
+        # The setup script itself ends only with these codes.
+        case "$status" in
+            0) return ;;
+            10)
+                install_reasons+=("Node.js $node_version is not installed on Windows.")
+                return
+                ;;
+            11|12)
+                windows_node_failed="Node.js $node_version could not be activated on Windows. See the error above."
+                return
+                ;;
+        esac
+        if [ "$attempt" != "3" ]; then
+            echo "Windows PowerShell could not be started (status $status). Trying again..." >&2
+            sleep 2
         fi
     done
-    if ! "$addon_dir/scripts/build" desktop --refresh; then
-        echo "Error: Could not rebuild Windows Desktop after the Node.js update." >&2
-        exit 1
+    windows_unavailable="Windows PowerShell could not be started (status $status)."
+}
+
+if [ "$ETROBO_OS" == "win" ]; then
+    if [ -n "$node_version" ]; then
+        switch_windows_node
     fi
-    current_state="$(printf '%s\n%s\n%s\n' \
-        "$(realpath -e -- "$scratch_editor_dir")" \
-        "$(realpath -e -- "$addon_dir/repos/scratch-desktop")" \
-        "$(cat "$nvmrc_file")")"
-    if [ "$current_state" != "$required_state" ]; then
-        echo "Error: Repositories or required Node.js version changed during the update. Retry activation." >&2
-        exit 1
-    fi
-    if ! state_temp="$(mktemp "$logs_dir/node-update.state.XXXXXXXX")" || [ -z "$state_temp" ]; then
-        echo "Error: Could not create Node.js update state in $logs_dir." >&2
-        exit 1
-    fi
-    if ! printf '%s\n' "$required_state" > "$state_temp" ||
-       ! mv -f -- "$state_temp" "$state_file"; then
-        echo "Error: Could not save Node.js update state in $logs_dir." >&2
-        if [ -n "$state_temp" ]; then
-            rm -f -- "$state_temp" || echo "Error: Could not remove $state_temp." >&2
+
+    # Check whether the dependencies and Desktop were prepared for this version and location.
+    if [ -z "$repositories_missing" ] && [ -n "$node_version" ]; then
+        if [ ! -f "$addon_dir/scripts/node-update-state.sh" ]; then
+            echo "Error: Node.js update helper not found: $addon_dir/scripts/node-update-state.sh" >&2
+            exit 1
         fi
-        exit 1
+        . "$addon_dir/scripts/node-update-state.sh"
+        if ! node_update_is_current; then
+            install_reasons+=("The dependencies and Desktop are not prepared for Node.js $node_version in this location.")
+        fi
     fi
 fi
-if ! unlock_node_update; then
-    exit 1
+
+# Explain once what to do. Installing needs Windows, so a Windows failure comes first.
+show_guidance() {
+    local reason
+    echo
+    echo "============================================================"
+    echo "ACTION REQUIRED: The jtBrickTiles environment is not ready."
+    for reason in "$windows_unavailable" "$windows_node_failed" "${install_reasons[@]}"; do
+        if [ -n "$reason" ]; then
+            echo "- $reason"
+        fi
+    done
+    echo
+    if [ -n "$windows_unavailable" ]; then
+        echo "Windows may not be responding temporarily. Wait a while, and run this command:"
+        echo
+        echo "  jtBrickTiles activate"
+        if [ "${#install_reasons[@]}" != "0" ]; then
+            echo
+            echo "It will show how to solve the other problems once Windows responds."
+        fi
+    elif [ "${#install_reasons[@]}" != "0" ]; then
+        echo "To prepare it, run these commands:"
+        echo
+        echo "  jtBrickTiles install"
+        echo "  jtBrickTiles activate"
+        if [ ! -L "$addon_dir/repos" ]; then
+            echo
+            echo "To choose where to put the repositories, append its absolute path to the install command."
+        fi
+    else
+        echo "Check the error, and run this command to try again:"
+        echo
+        echo "  jtBrickTiles activate"
+    fi
+    echo "============================================================"
+    echo
+}
+if [ -n "$windows_unavailable" ] || [ -n "$windows_node_failed" ] || [ "${#install_reasons[@]}" != "0" ]; then
+    show_guidance >&2
 fi
 
 # invoke bash to keep the environment active

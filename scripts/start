@@ -48,6 +48,11 @@ if [ "$ETROBO_OS" != "win" ]; then
 fi
 . "$addon_dir/scripts/operation-locks.sh"
 . "$addon_dir/scripts/windows-npm.sh"
+. "$addon_dir/scripts/node-update-state.sh"
+# Do not run the editor or Desktop with dependencies prepared for something else.
+if [ "$target" != "s3h" ]; then
+    require_current_node_update || exit 1
+fi
 
 process_start_time() {
     local info

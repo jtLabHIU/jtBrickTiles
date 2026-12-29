@@ -88,6 +88,41 @@ elif [ -e "$repos_link" ]; then
     exit 1
 fi
 
+# Keep two installations from running at the same time.
+# Descriptors 6 to 9 belong to operation-locks.sh, so this lock uses 5.
+logs_dir="$addon_dir/logs"
+if ! mkdir -p "$logs_dir" || ! exec 5>"$logs_dir/node-update.lock"; then
+    echo "Error: Could not prepare the installation lock in $logs_dir." >&2
+    exit 1
+fi
+if ! flock -n 5; then
+    echo "Error: Another jtBrickTiles install is running. Wait for it to finish, and try again." >&2
+    exit 1
+fi
+
+# Load the helpers that prepare Windows dependencies and Desktop.
+if [ "$ETROBO_OS" == "win" ]; then
+    for helper in operation-locks.sh node-update-state.sh; do
+        if [ ! -f "$addon_dir/scripts/$helper" ]; then
+            echo "Error: Installation helper not found: $addon_dir/scripts/$helper" >&2
+            exit 1
+        fi
+        . "$addon_dir/scripts/$helper"
+    done
+
+    # When Desktop has to be rebuilt, stop now if a build or start uses it.
+    # A switch locks all repositories below and rebuilds after replacing the link.
+    if [ -z "$switch_from" ] && ! node_update_is_current; then
+        for target in editor desktop; do
+            lock_target "$target" || exit 1
+        done
+        if ! rm -f -- "$logs_dir/node-update.state"; then
+            echo "Error: Could not invalidate Node.js update state: $logs_dir/node-update.state" >&2
+            exit 1
+        fi
+    fi
+fi
+
 # Switching to another location: check the old one and ask before changing anything.
 if [ -n "$switch_from" ]; then
     # The old location must not contain the new one, because the user may delete it later.
@@ -105,6 +140,7 @@ if [ -n "$switch_from" ]; then
     fi
 
     # Refuse to switch while a build or start uses the repositories.
+    # The locks are kept until the new location is ready, including the Desktop build.
     if [ ! -f "$addon_dir/scripts/operation-locks.sh" ]; then
         echo "Error: Operation lock helper not found: $addon_dir/scripts/operation-locks.sh" >&2
         exit 1
@@ -341,14 +377,6 @@ else
         echo "Error: Could not create symbolic link at $repos_link. Use a filesystem that supports symbolic links." >&2
         exit 1
     fi
-fi
-
-# prepare the logs directory
-logs_dir="$addon_dir/logs"
-mkdir -p "$logs_dir"
-if [ "$?" != "0" ]; then
-    echo "Error: Could not create log directory: $logs_dir" >&2
-    exit 1
 fi
 
 # List package files whose content is unchanged but whose file mode differs from Git.
@@ -742,7 +770,7 @@ if [ -n "$switch_from" ]; then
         fi
     fi
 
-    # Make the next activation rebuild Desktop even if this location was used before.
+    # Rebuild Desktop below even if this location was used before.
     if ! rm -f -- "$logs_dir/node-update.state"; then
         echo "Error: Could not invalidate Node.js update state: $logs_dir/node-update.state" >&2
         exit 1
@@ -769,15 +797,74 @@ if [ -n "$no_clone" ] && [ ! -L "$repos_link" ]; then
     fi
 fi
 
+# Rebuild the dependencies and Desktop for the current Node.js version and location, and record it.
+prepare_node_update() {
+    local required repository state_temp
+    local update_log="$logs_dir/update-node.log"
+
+    if ! required="$(node_update_state)"; then
+        echo "Error: Could not determine the repositories and required Node.js version." >&2
+        return 1
+    fi
+    # The build started below inherits these locks and keeps using them.
+    lock_target editor || return 1
+    lock_target desktop || return 1
+    if ! rm -f -- "$logs_dir/node-update.state"; then
+        echo "Error: Could not invalidate Node.js update state: $logs_dir/node-update.state" >&2
+        return 1
+    fi
+
+    echo "Rebuilding dependencies and Windows Desktop for this Node.js version and location. This may take a while."
+    if ! : > "$update_log"; then
+        echo "Error: Could not write Node.js update log: $update_log" >&2
+        return 1
+    fi
+    for repository in scratch-editor scratch-desktop; do
+        echo "Rebuilding Windows npm dependencies for $repository. Log: $update_log"
+        if ! windows_npm "$addon_dir/repos/$repository" rebuild-dependencies 2>&1 | tee -a "$update_log"; then
+            echo "Error: Could not rebuild dependencies for $repository. See $update_log" >&2
+            return 1
+        fi
+    done
+    if ! ETROBO_ADDON_JTBRICKTILES_PREPARING="preparing" "$addon_dir/scripts/build" desktop --refresh; then
+        echo "Error: Could not rebuild Windows Desktop." >&2
+        return 1
+    fi
+    if [ "$(node_update_state)" != "$required" ]; then
+        echo "Error: Repositories or required Node.js version changed during the installation." >&2
+        return 1
+    fi
+
+    # Replace the record in one step so that other commands never read a partial one.
+    if ! state_temp="$(mktemp "$logs_dir/node-update.state.XXXXXXXX")" || [ -z "$state_temp" ]; then
+        echo "Error: Could not create Node.js update state in $logs_dir." >&2
+        return 1
+    fi
+    if ! printf '%s\n' "$required" > "$state_temp" ||
+       ! mv -f -- "$state_temp" "$logs_dir/node-update.state"; then
+        echo "Error: Could not save Node.js update state in $logs_dir." >&2
+        rm -f -- "$state_temp" || echo "Error: Could not remove $state_temp." >&2
+        return 1
+    fi
+}
+
+if [ "$ETROBO_OS" == "win" ] && ! node_update_is_current; then
+    if ! prepare_node_update; then
+        if [ -n "$switch_from" ]; then
+            echo "The repository location remains switched to $jt_brick_tiles_repos." >&2
+        fi
+        echo "Run 'jtBrickTiles install' to retry." >&2
+        exit 1
+    fi
+fi
+
 echo "jtBrickTiles repositories and dependencies installed successfully."
 
-# Finish a switch in a shell activated for the new location, without installing again.
+# Finish a switch in a shell activated for the new location.
 if [ -n "$switch_from" ]; then
-    echo "Activating the new location. On Windows this rebuilds Desktop, which may take a while."
-    echo "If it fails, run 'jtBrickTiles activate' to retry. Reopen the VS Code window afterwards."
-    # Release the operation locks, which the build and the new shell must not inherit.
-    exec 6>&- 7>&- 8>&- 9>&-
-    unset ETROBO_ADDON_ACTIVATION_SOURCE
-    export ETROBO_ADDON_JTBRICKTILES_INSTALLED="installed"
+    echo "Activating the new location. Reopen the VS Code window afterwards."
+    # Release all locks, which the new shell must not inherit.
+    exec 5>&- 6>&- 7>&- 8>&- 9>&-
     exec "$addon_dir/scripts/activate"
 fi
+echo "Run 'jtBrickTiles activate' to use the prepared environment in this terminal."

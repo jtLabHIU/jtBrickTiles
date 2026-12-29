@@ -24,7 +24,7 @@ class WindowsCommandsTests(unittest.TestCase):
         self.addon = self.root / "jtBrickTiles"
         self.scripts = self.addon / "scripts"
         self.scripts.mkdir(parents=True)
-        for name in ("build", "build-editor.sh", "assemble-dist.sh", "start", "operation-locks.sh",
+        for name in ("build", "build-editor.sh", "assemble-dist.sh", "start", "operation-locks.sh", "node-update-state.sh",
                      "windows-npm.sh", "windows-npm.ps1", "windows-environment.ps1", "windows-stop.ps1",
                      "windows-port-check.ps1", "windows-process-tree.ps1",
                      "windows-s3h-watch.ps1", "setup-windows-node.ps1",
@@ -49,6 +49,11 @@ class WindowsCommandsTests(unittest.TestCase):
         (self.editor / "package.json").write_text("{}")
         (self.editor / "node_modules/.bin").mkdir(parents=True)
         (self.editor / "node_modules/.bin/webpack.cmd").touch()
+        # Record that the dependencies and Desktop are prepared for this location and version.
+        (self.editor / ".nvmrc").write_text("20\n")
+        (self.addon / "logs").mkdir()
+        self.state = self.addon / "logs/node-update.state"
+        self.state.write_text(f"{self.editor.resolve()}\n{self.desktop.resolve()}\n20\n")
         self.commands = self.root / "commands"
         self.commands.mkdir()
         self.mock("wslpath", (
@@ -770,7 +775,7 @@ finally { Remove-Item -LiteralPath $base -Recurse -Force }
         (s3h / "node_modules/electron/dist").mkdir(parents=True)
         (s3h / "node_modules/electron/dist/electron.exe").touch()
         (s3h / "package.json").write_text("{}")
-        (self.addon / "logs").mkdir()
+        (self.addon / "logs").mkdir(exist_ok=True)
         lock = self.addon / "logs/operation-editor.lock"
         release = self.root / "release"
         entered = self.root / "entered"
@@ -1189,6 +1194,131 @@ finally { Remove-Item -LiteralPath $base -Recurse -Force }
         self.assertIn("may be for Linux", result.stderr)
         self.assertIn(str(self.desktop.parent / "s3h"), result.stderr)
 
+    def mock_locked_build(self):
+        """Replace the build with one that records whether the installer still holds its locks."""
+        (self.scripts / "build").write_text(
+            '#!/usr/bin/env bash\n'
+            'addon_dir="$ETROBO_ADDON/jtBrickTiles"\n'
+            'echo "build $* $ETROBO_ADDON_JTBRICKTILES_PREPARING" >> "$CALLS"\n'
+            # Another process must not get any of the locks, but the build itself can use the inherited ones.
+            'for name in node-update operation-editor operation-desktop; do\n'
+            '    if flock -n "$addon_dir/logs/$name.lock" true; then echo "unlocked $name" >> "$CALLS"; fi\n'
+            'done\n'
+            '. "$addon_dir/scripts/operation-locks.sh"\n'
+            'lock_target editor && lock_target desktop || echo "blocked" >> "$CALLS"\n'
+            'if [ -n "$CHANGE_VERSION" ]; then echo "$CHANGE_VERSION" > "$addon_dir/repos/scratch-editor/.nvmrc"; fi\n'
+            'exit "${BUILD_STATUS:-0}"\n'
+        )
+
+    def test_install_rebuilds_only_when_the_prepared_state_changed(self):
+        for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtbricktiles"):
+            subprocess.run(["git", "init", "-q", str(self.desktop.parent / name)], check=True)
+        s3h = self.desktop.parent / "s3h"
+        (s3h / "node_modules/electron/dist").mkdir(parents=True)
+        (s3h / "node_modules/electron/dist/electron.exe").touch()
+        (s3h / "scripts").mkdir()
+        (s3h / "scripts/install-external-apps.sh").write_text("exit 0\n")
+        nvm = self.root / "nvm"
+        nvm.mkdir()
+        (nvm / "nvm.sh").write_text("nvm() { return 0; }\n")
+        self.environment["NVM_DIR"] = str(nvm)
+        self.mock("sudo", 'echo "sudo" >> "$CALLS"')
+        self.mock("pwsh", "exit 0")
+        self.mock_locked_build()
+        shutil.copy2(ROOT / "scripts/install", self.scripts / "install")
+        calls = self.root / "calls"
+
+        def install(*arguments):
+            calls.write_text("")
+            result = self.run_command("install", *arguments)
+            recorded = calls.read_text()
+            self.assertNotIn("unlocked", recorded)
+            self.assertNotIn("blocked", recorded)
+            rebuilt = [line for line in recorded.splitlines()
+                       if line.startswith("build") or line.endswith("rebuild-dependencies")]
+            return result, rebuilt
+
+        # Nothing changed since the last installation.
+        prepared = self.state.read_text()
+        result, rebuilt = install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(rebuilt, [])
+        self.assertEqual(self.state.read_text(), prepared)
+
+        # Another version, another location, or no record rebuilds once and records the state.
+        nvmrc = self.editor / ".nvmrc"
+        for change in (lambda: nvmrc.write_text("22\n"),
+                       lambda: self.state.write_text("other\nlocation\n22\n"),
+                       self.state.unlink):
+            change()
+            for arguments, count in (((), 3), (("--no-clone",), 0)):
+                result, rebuilt = install(*arguments)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(len(rebuilt), count, rebuilt)
+            self.assertEqual(self.state.read_text(), prepared.replace("\n20\n", "\n22\n"))
+        self.state.unlink()
+        _, rebuilt = install()
+        self.assertEqual(rebuilt[-1], "build desktop --refresh preparing")
+
+        # A failure is not recorded, and the next installation starts over.
+        for settings, message in (({"FAIL_ACTION": "rebuild-dependencies"}, "Could not rebuild dependencies"),
+                                  ({"BUILD_STATUS": "1"}, "Could not rebuild Windows Desktop"),
+                                  ({"CHANGE_VERSION": "24"}, "changed during the installation")):
+            with self.subTest(settings=settings):
+                nvmrc.write_text("22\n")
+                self.state.unlink(missing_ok=True)
+                before = self.environment.copy()
+                self.environment.update(settings)
+                result, _ = install()
+                self.environment = before
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+                self.assertIn("Run 'jtBrickTiles install' to retry", result.stderr)
+                self.assertFalse(self.state.exists())
+        result, rebuilt = install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(rebuilt), 3)
+
+        # Commands that use Desktop, and another installation, stop it before anything is changed.
+        for name, message, needed in (("operation-desktop", "already being built or run", True),
+                                      ("node-update", "Another jtBrickTiles install is running", False)):
+            with self.subTest(lock=name):
+                if needed:
+                    self.state.write_text("old state")
+                lock = self.addon / "logs" / f"{name}.lock"
+                with subprocess.Popen(["flock", str(lock), "-c", "echo locked; read line"],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as holder:
+                    holder.stdout.readline()
+                    result, _ = install()
+                    holder.communicate("\n")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+                self.assertEqual(calls.read_text(), "")
+                self.assertTrue(self.state.exists())
+
+        # An incomplete installation does not rebuild.
+        shutil.rmtree(s3h)
+        result, rebuilt = install("--no-clone")
+        self.assertEqual(result.returncode, 10, result.stderr)
+        self.assertEqual(rebuilt, [])
+        self.assertFalse(self.state.exists())
+
+    def test_unprepared_dependencies_stop_editor_and_desktop_commands(self):
+        for content in (self.state.read_text().replace("\n20\n", "\n22\n"), None):
+            self.state.unlink() if content is None else self.state.write_text(content)
+            for command in (("build",), ("build", "desktop"), ("build", "dist"), ("start",), ("start", "desktop")):
+                with self.subTest(command=command, content=content):
+                    result = self.run_command(*command)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("jtBrickTiles install", result.stderr)
+                    self.assertFalse((self.root / "calls").exists())
+        # s3h does not depend on the record, and the installer builds before it can record.
+        for command in (("build", "s3h"), ("start", "s3h")):
+            self.assertNotIn("are not prepared", self.run_command(*command).stderr)
+        self.environment["ETROBO_ADDON_JTBRICKTILES_PREPARING"] = "preparing"
+        result = self.run_command("build", "desktop", "--refresh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_install_switches_repository_location(self):
         # Clone from local bare repositories instead of GitHub.
         remotes = self.root / "remotes"
@@ -1240,11 +1370,12 @@ finally { Remove-Item -LiteralPath $base -Recurse -Force }
         activate = self.scripts / "activate"
         activate.write_text(
             '#!/usr/bin/env bash\n'
-            'echo "activate $ETROBO_ADDON_JTBRICKTILES_INSTALLED $(readlink -f "$ETROBO_ADDON/jtBrickTiles/repos")" >> "$CALLS"\n'
-            'ls -l /proc/$$/fd | grep -o "operation-.*lock" >> "$CALLS"\n'
+            'echo "activate $(readlink -f "$ETROBO_ADDON/jtBrickTiles/repos")" >> "$CALLS"\n'
+            'ls -l /proc/$$/fd | grep -o "[a-z-]*[.]lock" >> "$CALLS"\n'
             'exit 0\n'
         )
         activate.chmod(0o755)
+        self.mock_locked_build()
 
         def switch(answer, target=new, options=()):
             master, slave = pty.openpty()
@@ -1350,8 +1481,7 @@ finally { Remove-Item -LiteralPath $base -Recurse -Force }
         # Resuming updates existing repositories, switches the link last, and keeps the old location.
         self.assertNotIn("activate ", (self.root / "calls").read_text())
         (self.root / "calls").unlink()
-        state = self.addon / "logs/node-update.state"
-        state.write_text("old state")
+        self.state.write_text(f"{new}/scratch-editor\n{new}/scratch-desktop\n22\n")
         status, stdout, stderr = switch(b"y\n")
         self.assertEqual(status, 0, stderr)
         self.assertIn("use the existing repository", stderr)
@@ -1363,10 +1493,13 @@ finally { Remove-Item -LiteralPath $base -Recurse -Force }
         self.assertTrue((old / "s3h/.git").is_dir())
         self.assertIn("-Action gui-unregister -PreviousGui", (self.root / "calls").read_text())
         self.assertEqual([path.name for path in self.addon.glob("repos*")], ["repos"])
-        # The new location is activated last, after releasing the locks.
-        self.assertFalse(state.exists())
-        self.assertEqual((self.root / "calls").read_text().splitlines()[-1], f"activate installed {new}")
-        self.assertNotIn("operation-", (self.root / "calls").read_text())
+        # Desktop is rebuilt for the new location even if it was prepared before, with all locks held.
+        # The location is activated last, after releasing them.
+        self.assertEqual(self.state.read_text(), f"{new}/scratch-editor\n{new}/scratch-desktop\n22\n")
+        self.assertEqual(
+            (self.root / "calls").read_text().splitlines()[-2:],
+            ["build desktop --refresh preparing", f"activate {new}"],
+        )
 
         # Without a path, the current location is used instead of the default one, and it is not pulled.
         (seed / ".nvmrc").write_text("24\n")
@@ -1428,6 +1561,18 @@ finally { Remove-Item -LiteralPath $base -Recurse -Force }
         self.assertEqual(status, 0, stderr)
         self.assertIn("does not exist now", stderr)
         self.assertEqual(link.resolve(), old)
+
+        # A failed Desktop build keeps the new location, and explains how to retry.
+        (self.root / "calls").unlink()
+        self.environment["BUILD_STATUS"] = "1"
+        status, _, stderr = switch(b"y\n")
+        self.assertNotEqual(status, 0)
+        self.assertIn(f"remains switched to {new}", stderr)
+        self.assertIn("Run 'jtBrickTiles install' to retry", stderr)
+        self.assertNotIn("was not switched", stderr)
+        self.assertEqual(link.resolve(), new)
+        self.assertFalse(self.state.exists())
+        self.assertNotIn("activate ", (self.root / "calls").read_text())
 
     def check_repos_delete(self, base):
         # Build two locations: the one in use and an old one whose commits are all pushed.

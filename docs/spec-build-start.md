@@ -10,6 +10,8 @@
 - 変更の有無は調べず、コマンドとオプションに従ってビルドします。
 - VMや関連workspaceの成果物が不足・古い場合も、確認や追加のビルドをせずにそのまま使います。必要に応じて `--rebuild` か `--refresh` を使います。
 - 失敗した場合は、失敗した対象、原因、確認先を示します。
+- editorかDesktopを使う `build [editor]`・`build desktop`・`build dist`・`start [editor]`・`start desktop` は、最初に `logs/node-update.state` の記録と今のNode.jsのバージョン・クローン先を比べ、
+  違えば `jtBrickTiles install` を案内して止めます。有効化は準備ができていなくてもシェルを開くためです。
 - 同時実行は `scripts/operation-locks.sh` のロックで防ぎます。取るロックは次のとおりです。
 
 | コマンド | editor | desktop | s3h | pxt |

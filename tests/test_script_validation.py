@@ -280,7 +280,9 @@ class ScriptValidationTests(unittest.TestCase):
             addon = root / "jtBrickTiles"
             scripts = addon / "scripts"
             scripts.mkdir(parents=True)
-            for name in ("jtBrickTiles", "activate", "install"):
+            (scripts / "install").write_text('#!/bin/sh\ntouch "$INSTALL_CALLED"\n')
+            (scripts / "install").chmod(0o755)
+            for name in ("jtBrickTiles", "activate"):
                 wrapper = scripts / name
                 script = shlex.quote(str(ADDON_DIR / "scripts" / name))
                 wrapper.write_text(f'#!/bin/sh\nexec /bin/bash {script} "$@"\n')
@@ -288,8 +290,6 @@ class ScriptValidationTests(unittest.TestCase):
             commands = root / "commands"
             commands.mkdir()
             for name, body in (
-                ("sudo", 'if [ -n "$FAIL_SUDO" ]; then exit 1; fi'),
-                ("dpkg", "echo i386"),
                 ("git", "exit 0"),
                 ("bash", 'printf "%s\\n%s\\n%s\\n" "$PWD" "$ETROBO_ADDON_JTBRICKTILES_ACTIVATION" "$*" > "$SHELL_CAPTURE"'),
             ):
@@ -304,7 +304,8 @@ class ScriptValidationTests(unittest.TestCase):
             environment.update(
                 ETROBO_ADDON=str(root), ETROBO_USERPROFILE=str(root),
                 ETROBO_OS="linux", NVM_DIR=str(nvm), SHELL_CAPTURE=str(capture),
-                PATH=f"{commands}{os.pathsep}{environment['PATH']}", FAIL_SUDO="",
+                PATH=f"{commands}{os.pathsep}{environment['PATH']}",
+                INSTALL_CALLED=str(root / "install-called"),
             )
             result = subprocess.run(
                 ["/bin/bash", str(manager), "open", "jtBrickTiles", "shell"],
@@ -314,77 +315,178 @@ class ScriptValidationTests(unittest.TestCase):
             self.assertEqual(capture.read_text().splitlines(), [str(addon), "activated", "-i"])
             self.assertEqual(result.stderr.splitlines().count("  jtBrickTiles install"), 1)
             self.assertIn("ACTION REQUIRED", result.stderr)
-            self.assertIn("append its absolute path to the command", result.stderr)
-            self.assertIn("without activating a Node.js version", result.stderr)
+            self.assertIn("append its absolute path to the install command", result.stderr)
             self.assertFalse((addon / "repos").exists())
+            self.assertFalse((root / "install-called").exists())
 
-            capture.unlink()
-            environment["FAIL_SUDO"] = "fail"
-            result = subprocess.run(
-                ["/bin/bash", str(manager), "open", "jtBrickTiles", "shell"],
-                env=environment, capture_output=True, text=True,
-            )
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("Could not update the APT package lists", result.stderr)
-            self.assertFalse(capture.exists())
+    def prepare_activation(self, root, os_name):
+        """Create a prepared environment with mock commands, and return a function that activates it."""
+        addon = root / "jtBrickTiles"
+        for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtbricktiles"):
+            subprocess.run(["git", "init", "-q", str(root / "clones" / name)], check=True)
+        (root / "clones/scratch-editor/.nvmrc").write_text("24.22.2\n")
+        scripts = addon / "scripts"
+        scripts.mkdir(parents=True)
+        (addon / "repos").symlink_to(root / "clones", target_is_directory=True)
+        (scripts / "setup-windows-node.ps1").write_text("")
+        shutil.copy2(ADDON_DIR / "scripts/node-update-state.sh", scripts / "node-update-state.sh")
+        # The activation must call neither of these.
+        for name in ("install", "build"):
+            (scripts / name).write_text(f'#!/bin/sh\necho "{name} $*" >> "$CALLS"\n')
+            (scripts / name).chmod(0o755)
+        nvm = root / "nvm"
+        nvm.mkdir()
+        (nvm / "nvm.sh").write_text(
+            'nvm() { echo "nvm $*" >> "$CALLS"; [ -z "$NVM_FAILS" ]; }\n'
+        )
+        commands = root / "commands"
+        commands.mkdir()
+        (commands / "git").symlink_to(shutil.which("git", path=os.defpath))
+        for name, body in (
+            ("wslpath", "echo mock-path"),
+            # Return the next status in the list, and succeed after the last one.
+            ("powershell.exe", (
+                'echo "windows $*" >> "$CALLS"\n'
+                'read -r status rest < "$STATUSES"\n'
+                'echo "$rest" > "$STATUSES"\n'
+                'exit "${status:-0}"'
+            )),
+            ("sleep", 'echo "sleep $*" >> "$CALLS"'),
+            ("bash", 'echo "shell $ETROBO_ADDON_JTBRICKTILES_ACTIVATION $PWD" >> "$CALLS"'),
+        ):
+            (commands / name).write_text(f"#!/bin/sh\n{body}\n")
+            (commands / name).chmod(0o755)
+        (addon / "logs").mkdir()
+        state = addon / "logs/node-update.state"
+        state.write_text(f"{root}/clones/scratch-editor\n{root}/clones/scratch-desktop\n24.22.2\n")
+        calls = root / "calls"
+        statuses = root / "statuses"
+        environment = os.environ.copy()
+        environment.update(
+            ETROBO_ADDON=str(root), ETROBO_OS=os_name, NVM_DIR=str(nvm),
+            CALLS=str(calls), STATUSES=str(statuses), NVM_FAILS="",
+            PATH=f"{commands}{os.pathsep}{environment['PATH']}",
+        )
 
-    def test_partial_activation_uses_available_node_version(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            addon = root / "jtBrickTiles"
-            editor = addon / "repos/scratch-editor"
-            editor.mkdir(parents=True)
-            (editor / ".nvmrc").write_text("20\n")
-            scripts = addon / "scripts"
-            scripts.mkdir()
-            installer = scripts / "install"
-            installer.write_text('#!/bin/sh\necho "Repository setup is incomplete." >&2\nexit 10\n')
-            installer.chmod(0o755)
-            nvm = root / "nvm"
-            nvm.mkdir()
-            (nvm / "nvm.sh").write_text('nvm() { export NODE_SWITCHED="yes"; }\n')
-            commands = root / "commands"
-            commands.mkdir()
-            shell = commands / "bash"
-            shell.write_text(
-                '#!/bin/sh\nprintf "%s\\n%s\\n%s\\n" "$PWD" '
-                '"$ETROBO_ADDON_JTBRICKTILES_ACTIVATION" "$NODE_SWITCHED" > "$SHELL_CAPTURE"\n'
-            )
-            shell.chmod(0o755)
-            capture = root / "shell-capture"
-            environment = os.environ.copy()
-            environment.update(
-                ETROBO_ADDON=str(root), ETROBO_OS="linux", NVM_DIR=str(nvm),
-                ETROBO_ADDON_ACTIVATION_SOURCE="addonman", SHELL_CAPTURE=str(capture),
-                PATH=f"{commands}{os.pathsep}{environment['PATH']}",
-            )
+        def activate(windows="", **settings):
+            calls.write_text("")
+            statuses.write_text(f"{windows}\n")
             result = subprocess.run(
                 ["/bin/bash", str(ADDON_DIR / "scripts/activate")],
-                env=environment, capture_output=True, text=True,
+                env={**environment, **settings}, capture_output=True, text=True,
             )
+            recorded = calls.read_text().splitlines()
+            # Whatever is missing, the shell opens and nothing is installed or built.
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(capture.read_text().splitlines(), [str(addon), "activated", "yes"])
-            self.assertIn("Repository setup is incomplete.", result.stderr)
+            self.assertEqual(recorded[-1], f"shell activated {addon}")
+            self.assertFalse([line for line in recorded if line.startswith(("install", "build"))])
+            self.assertLessEqual(result.stderr.count("ACTION REQUIRED"), 1)
+            guidance = [line.strip() for line in result.stderr.splitlines() if line.startswith("  jtBrickTiles ")]
+            return recorded, guidance, result.stderr
 
-    def test_activation_passes_no_clone_only_for_managed_launches(self):
+        return addon, activate
+
+    def test_activation_guides_without_installing(self):
+        install = ["jtBrickTiles install", "jtBrickTiles activate"]
+        for os_name in ("linux", "win"):
+            with self.subTest(os=os_name), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary).resolve()
+                addon, activate = self.prepare_activation(root, os_name)
+
+                # Everything is ready, however the activation is started.
+                for source in ("", "addonman", "workspace"):
+                    recorded, guidance, stderr = activate(ETROBO_ADDON_ACTIVATION_SOURCE=source)
+                    self.assertEqual(guidance, [])
+                    self.assertNotIn("ACTION REQUIRED", stderr)
+                    self.assertIn("nvm use 24.22.2", recorded)
+                    windows = [line for line in recorded if line.startswith("windows")]
+                    self.assertEqual(len(windows), 1 if os_name == "win" else 0)
+
+                # Any missing repository is named.
+                for name in ("scratch-desktop", "s3h", "pxt-jtbricktiles"):
+                    (root / "clones" / name).rename(root / name)
+                    recorded, guidance, stderr = activate()
+                    self.assertEqual(guidance, install)
+                    self.assertIn(f"The repository {name} is missing.", stderr)
+                    self.assertIn("nvm use 24.22.2", recorded)
+                    (root / name).rename(root / "clones" / name)
+
+                # nvm or its Node.js version is missing.
+                _, guidance, stderr = activate(NVM_FAILS="yes")
+                self.assertEqual(guidance, install)
+                self.assertIn("could not be activated with nvm", stderr)
+                _, guidance, stderr = activate(NVM_DIR=str(root / "missing-nvm"))
+                self.assertEqual(guidance, install)
+                self.assertIn("nvm is not available", stderr)
+
+                # Without a version, no Node.js is switched.
+                for content in ("", None):
+                    nvmrc = root / "clones/scratch-editor/.nvmrc"
+                    nvmrc.unlink() if content is None else nvmrc.write_text(content)
+                    recorded, guidance, stderr = activate()
+                    self.assertEqual(guidance, install)
+                    self.assertIn("version file is missing or empty", stderr)
+                    self.assertEqual(len(recorded), 1)
+
+                # Without a link, the location can be chosen.
+                (addon / "repos").unlink()
+                _, guidance, stderr = activate()
+                self.assertEqual(guidance, install)
+                self.assertIn("append its absolute path", stderr)
+
+    def test_windows_activation_guides_by_cause(self):
         with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            scripts = root / "jtBrickTiles/scripts"
-            scripts.mkdir(parents=True)
-            installer = scripts / "install"
-            installer.write_text('#!/usr/bin/env bash\nprintf "%s" "$*" > "$CALLS"\nexit 1\n')
-            installer.chmod(0o755)
-            calls = root / "calls"
-            environment = os.environ.copy()
-            environment.update(ETROBO_ADDON=str(root), CALLS=str(calls))
-            for source, expected in (("addonman", "--no-clone"), ("workspace", "--no-clone"), ("", "")):
-                environment["ETROBO_ADDON_ACTIVATION_SOURCE"] = source
-                result = subprocess.run(
-                    ["bash", str(ADDON_DIR / "scripts/activate")],
-                    env=environment, capture_output=True, text=True,
-                )
-                self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(calls.read_text(), expected)
+            root = Path(temporary).resolve()
+            addon, activate = self.prepare_activation(root, "win")
+            install = ["jtBrickTiles install", "jtBrickTiles activate"]
+            retry = ["jtBrickTiles activate"]
+
+            def attempts(recorded):
+                return len([line for line in recorded if line.startswith("windows")])
+
+            # A temporary failure to start PowerShell is retried and leaves no guidance.
+            for statuses, count in (("1", 2), ("1 255", 3)):
+                recorded, guidance, stderr = activate(statuses)
+                self.assertEqual(attempts(recorded), count)
+                self.assertEqual(recorded.count("sleep 2"), count - 1)
+                self.assertEqual(guidance, [])
+                self.assertNotIn("ACTION REQUIRED", stderr)
+
+            # A lasting one does not suggest installing.
+            recorded, guidance, stderr = activate("1 1 1")
+            self.assertEqual(attempts(recorded), 3)
+            self.assertEqual(guidance, retry)
+            self.assertIn("could not be started (status 1)", stderr)
+
+            # Failures reported by the setup script itself are not retried.
+            for status, expected, message in (
+                ("10", install, "is not installed on Windows"),
+                ("11", retry, "could not be activated on Windows"),
+                ("12", retry, "could not be activated on Windows"),
+            ):
+                with self.subTest(status=status):
+                    recorded, guidance, stderr = activate(status)
+                    self.assertEqual(attempts(recorded), 1)
+                    self.assertEqual(guidance, expected)
+                    self.assertIn(message, stderr)
+
+            # A version or location that was not prepared needs the installer, after switching Node.js.
+            state = addon / "logs/node-update.state"
+            prepared = state.read_text()
+            for content in (prepared.replace("24.22.2", "22"), prepared.replace("clones", "old"), None):
+                state.unlink() if content is None else state.write_text(content)
+                recorded, guidance, stderr = activate()
+                self.assertEqual(attempts(recorded), 1)
+                self.assertEqual(guidance, install)
+                self.assertIn("are not prepared for Node.js 24.22.2", stderr)
+
+            # The installer would fail as well while Windows does not start, so that comes first.
+            _, guidance, stderr = activate("1 1 1")
+            self.assertEqual(guidance, retry)
+            self.assertIn("are not prepared for Node.js 24.22.2", stderr)
+            self.assertLess(stderr.index("- Windows PowerShell"), stderr.index("- The dependencies"))
+            _, guidance, _ = activate("11")
+            self.assertEqual(guidance, install)
 
     def test_normal_install_clones_missing_repositories(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -458,268 +560,6 @@ class ScriptValidationTests(unittest.TestCase):
             self.assertTrue((root / "repos/s3h/.git").is_dir())
             self.assertIn("Using existing repository", (root / "jtBrickTiles/logs/install_s3h.log").read_text())
             self.assertNotIn("ACTION REQUIRED", result.stderr)
-
-    def test_windows_activation_passes_no_clone_to_installer(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            addon = root / "jtBrickTiles"
-            for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtbricktiles"):
-                subprocess.run(["git", "init", "-q", str(addon / "repos" / name)], check=True)
-            (addon / "repos/scratch-editor/.nvmrc").write_text("20\n")
-            scripts = addon / "scripts"
-            scripts.mkdir()
-            (scripts / "setup-windows-node.ps1").write_text("")
-            installer = scripts / "install"
-            installer.write_text('#!/usr/bin/env bash\nprintf "%s" "$*" > "$CALLS"\nexit 1\n')
-            installer.chmod(0o755)
-            nvm = root / "nvm"
-            nvm.mkdir()
-            (nvm / "nvm.sh").write_text("nvm() { return 0; }\n")
-            commands = root / "commands"
-            commands.mkdir()
-            for name, body in (("wslpath", "echo mock-path"), ("powershell.exe", "exit 1")):
-                command = commands / name
-                command.write_text(f"#!/usr/bin/env bash\n{body}\n")
-                command.chmod(0o755)
-            environment = os.environ.copy()
-            environment.update(
-                ETROBO_ADDON=str(root), ETROBO_OS="win",
-                ETROBO_ADDON_ACTIVATION_SOURCE="addonman",
-                NVM_DIR=str(nvm), CALLS=str(root / "calls"),
-                PATH=f"{commands}{os.pathsep}{environment['PATH']}",
-            )
-            result = subprocess.run(
-                ["bash", str(ADDON_DIR / "scripts/activate")],
-                env=environment, capture_output=True, text=True,
-            )
-            self.assertNotEqual(result.returncode, 0)
-            self.assertEqual((root / "calls").read_text(), "--no-clone")
-
-    def test_windows_activation_prepares_and_builds_on_node_version_change(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            addon = root / "jtBrickTiles"
-            for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtbricktiles"):
-                subprocess.run(["git", "init", "-q", str(addon / "repos" / name)], check=True)
-            nvmrc = addon / "repos/scratch-editor/.nvmrc"
-            nvmrc.write_text("24.22.2\n")
-            scripts = addon / "scripts"
-            scripts.mkdir()
-            (scripts / "setup-windows-node.ps1").write_text("")
-            (scripts / "windows-npm.sh").write_text(
-                'windows_npm() { echo "$2 ${1##*/}" >> "$CALLS"; return "${REBUILD_STATUS:-0}"; }\n'
-            )
-            for name, body in (
-                ("install", 'echo "install $*" >> "$CALLS"; exit "${INSTALL_STATUS:-0}"'),
-                ("build", (
-                    'echo "build $*" >> "$CALLS"; '
-                    'if [ -n "$SLOW_BUILD" ]; then sleep 1; fi; '
-                    'if [ -n "$CHANGE_VERSION" ]; then echo "$CHANGE_VERSION" > "$NVMRC"; fi; '
-                    'exit "${BUILD_STATUS:-0}"'
-                )),
-            ):
-                script = scripts / name
-                script.write_text(f"#!/bin/sh\n{body}\n")
-                script.chmod(0o755)
-            nvm = root / "nvm"
-            nvm.mkdir()
-            (nvm / "nvm.sh").write_text("nvm() { return 0; }\n")
-            commands = root / "commands"
-            commands.mkdir()
-            (commands / "git").symlink_to(shutil.which("git", path=os.defpath))
-            for name, body in (
-                ("wslpath", "echo mock-path"),
-                ("powershell.exe", 'exit "${WINDOWS_SWITCH_STATUS:-0}"'),
-                ("bash", 'echo "shell $ETROBO_ADDON_JTBRICKTILES_ACTIVATION" >> "$CALLS"'),
-            ):
-                command = commands / name
-                command.write_text(f"#!/bin/sh\n{body}\n")
-                command.chmod(0o755)
-            calls = root / "calls"
-            environment = os.environ.copy()
-            environment.update(
-                ETROBO_ADDON=str(root), ETROBO_OS="win",
-                ETROBO_ADDON_ACTIVATION_SOURCE="workspace",
-                NVM_DIR=str(nvm), CALLS=str(calls), NVMRC=str(nvmrc),
-                PATH=f"{commands}{os.pathsep}{environment['PATH']}",
-            )
-
-            def activate():
-                return subprocess.run(
-                    ["/bin/bash", str(ADDON_DIR / "scripts/activate")],
-                    env=environment, capture_output=True, text=True,
-                )
-
-            result = activate()
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(
-                calls.read_text().splitlines(),
-                ["install --no-clone", "rebuild-dependencies scratch-editor",
-                 "rebuild-dependencies scratch-desktop", "build desktop --refresh", "shell activated"],
-            )
-
-            calls.write_text("")
-            result = activate()
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(calls.read_text().splitlines(), ["shell activated"])
-
-            # The installer's own activation after a switch rebuilds without installing again.
-            calls.write_text("")
-            (addon / "logs/node-update.state").unlink()
-            environment["ETROBO_ADDON_JTBRICKTILES_INSTALLED"] = "installed"
-            result = activate()
-            environment.pop("ETROBO_ADDON_JTBRICKTILES_INSTALLED")
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(
-                calls.read_text().splitlines(),
-                ["rebuild-dependencies scratch-editor", "rebuild-dependencies scratch-desktop",
-                 "build desktop --refresh", "shell activated"],
-            )
-
-            calls.write_text("")
-            nvmrc.write_text("24.23.0\n")
-            environment["INSTALL_STATUS"] = "10"
-            result = activate()
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("Skipping the Windows Desktop update", result.stderr)
-            self.assertEqual(calls.read_text().splitlines(), ["install --no-clone", "shell activated"])
-            self.assertFalse((addon / "logs/node-update.state").exists())
-
-            calls.write_text("")
-            environment["INSTALL_STATUS"] = "0"
-            environment["REBUILD_STATUS"] = "1"
-            result = activate()
-            self.assertNotEqual(result.returncode, 0)
-            self.assertEqual(calls.read_text().splitlines(), ["install --no-clone", "rebuild-dependencies scratch-editor"])
-
-            calls.write_text("")
-            environment["REBUILD_STATUS"] = "0"
-            environment["BUILD_STATUS"] = "1"
-            result = activate()
-            self.assertNotEqual(result.returncode, 0)
-            self.assertEqual(
-                calls.read_text().splitlines(),
-                ["install --no-clone", "rebuild-dependencies scratch-editor",
-                 "rebuild-dependencies scratch-desktop", "build desktop --refresh"],
-            )
-
-            calls.write_text("")
-            environment["BUILD_STATUS"] = "0"
-            result = activate()
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(
-                calls.read_text().splitlines(),
-                ["install --no-clone", "rebuild-dependencies scratch-editor",
-                 "rebuild-dependencies scratch-desktop", "build desktop --refresh", "shell activated"],
-            )
-
-            calls.write_text("")
-            nvmrc.write_text("24.24.0\n")
-            environment["CHANGE_VERSION"] = "24.25.0"
-            result = activate()
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("changed during the update", result.stderr)
-            self.assertNotIn("shell activated", calls.read_text())
-            self.assertFalse((addon / "logs/node-update.state").exists())
-
-            calls.write_text("")
-            environment.pop("CHANGE_VERSION")
-            environment["SLOW_BUILD"] = "yes"
-            command = ["/bin/bash", str(ADDON_DIR / "scripts/activate")]
-            first = subprocess.Popen(command, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-            second = subprocess.Popen(command, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-            for process in (first, second):
-                stdout, stderr = process.communicate(timeout=20)
-                self.assertEqual(process.returncode, 0, stdout + stderr)
-            recorded = calls.read_text().splitlines()
-            self.assertEqual(recorded.count("install --no-clone"), 1)
-            self.assertEqual(recorded.count("build desktop --refresh"), 1)
-            self.assertEqual(recorded.count("shell activated"), 2)
-
-            calls.write_text("")
-            environment.pop("SLOW_BUILD")
-            environment["WINDOWS_SWITCH_STATUS"] = "1"
-            environment["INSTALL_STATUS"] = "10"
-            result = activate()
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(calls.read_text().splitlines(), ["install --no-clone", "shell activated"])
-
-            calls.write_text("")
-            environment["WINDOWS_SWITCH_STATUS"] = "0"
-            environment["INSTALL_STATUS"] = "0"
-            result = activate()
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(
-                calls.read_text().splitlines(),
-                ["install --no-clone", "rebuild-dependencies scratch-editor",
-                 "rebuild-dependencies scratch-desktop", "build desktop --refresh", "shell activated"],
-            )
-
-    def test_activation_requires_all_repositories(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            addon = root / "jtBrickTiles"
-            for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtbricktiles"):
-                subprocess.run(["git", "init", "-q", str(addon / "repos" / name)], check=True)
-            (addon / "repos/scratch-editor/.nvmrc").write_text("20\n")
-            scripts = addon / "scripts"
-            scripts.mkdir()
-            installer = scripts / "install"
-            installer.write_text('#!/bin/sh\necho "install $*" >> "$CALLS"\nexit 10\n')
-            installer.chmod(0o755)
-            nvm = root / "nvm"
-            nvm.mkdir()
-            (nvm / "nvm.sh").write_text("nvm() { return 0; }\n")
-            commands = root / "commands"
-            commands.mkdir()
-            shell = commands / "bash"
-            shell.write_text('#!/bin/sh\nprintf "%s" "$ETROBO_ADDON_JTBRICKTILES_ACTIVATION" > "$CAPTURE"\n')
-            shell.chmod(0o755)
-            (commands / "git").symlink_to(shutil.which("git", path=os.defpath))
-            calls = root / "calls"
-            capture = root / "capture"
-            environment = os.environ.copy()
-            environment.update(
-                ETROBO_ADDON=str(root), ETROBO_OS="linux",
-                NVM_DIR=str(nvm), CAPTURE=str(capture), CALLS=str(calls),
-                PATH=f"{commands}{os.pathsep}{environment['PATH']}",
-            )
-
-            def activate(source):
-                calls.write_text("")
-                capture.unlink(missing_ok=True)
-                run_environment = environment.copy()
-                if source:
-                    run_environment["ETROBO_ADDON_ACTIVATION_SOURCE"] = source
-                return subprocess.run(
-                    ["/bin/bash", str(ADDON_DIR / "scripts/activate")],
-                    env=run_environment, capture_output=True, text=True,
-                )
-
-            # All repositories are present: no installation is needed.
-            result = activate("workspace")
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(capture.read_text(), "activated")
-            self.assertEqual(calls.read_text(), "")
-
-            # Missing s3h or pxt-jtbricktiles triggers the installer like the other repositories.
-            for name in ("pxt-jtbricktiles", "s3h"):
-                with self.subTest(missing=name):
-                    (addon / "repos" / name).rename(root / name)
-                    result = activate("workspace")
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertEqual(calls.read_text().splitlines(), ["install --no-clone"])
-                    self.assertEqual(capture.read_text(), "activated")
-                    (root / name).rename(addon / "repos" / name)
-
-            # Direct activation installs without --no-clone so that missing repositories can be cloned.
-            shutil.rmtree(addon / "repos/s3h")
-            installer.write_text('#!/bin/sh\necho "install $*" >> "$CALLS"\nexit 1\n')
-            result = activate("")
-            self.assertNotEqual(result.returncode, 0)
-            self.assertEqual(calls.read_text().splitlines(), ["install "])
-            self.assertIn("jtBrickTiles install failed", result.stderr)
-            self.assertFalse(capture.exists())
 
     def test_repos_pull_and_push_fast_forward_only(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -919,7 +759,6 @@ class ScriptValidationTests(unittest.TestCase):
                 [
                     "bash",
                     "-c",
-                    "unlock_node_update() { :; }; "
                     "source <(sed -n '/^start_activated_shell() {$/,/^}$/p' \"$ACTIVATE_SCRIPT\"); "
                     "start_activated_shell",
                 ],
@@ -988,30 +827,6 @@ class ScriptValidationTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Using existing repository", result.stdout)
             self.assertIn("mock npm install", result.stdout)
-
-    def test_activation_rejects_missing_nvm_after_install(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            addon = root / "jtBrickTiles"
-            editor = addon / "repos/scratch-editor"
-            editor.mkdir(parents=True)
-            (editor / ".nvmrc").write_text("20\n")
-            scripts = addon / "scripts"
-            scripts.mkdir()
-            installer = scripts / "install"
-            installer.write_text("#!/usr/bin/env bash\nexit 0\n")
-            installer.chmod(0o755)
-            environment = os.environ.copy()
-            environment.update(ETROBO_ADDON=str(root), ETROBO_OS="linux", NVM_DIR=str(root / "missing-nvm"))
-            result = subprocess.run(
-                ["bash", str(ADDON_DIR / "scripts/activate")],
-                env=environment,
-                capture_output=True,
-                text=True,
-            )
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("nvm is not installed", result.stderr)
-            self.assertIn("after installation", result.stderr)
 
     def test_install_rejects_nvm_load_failure(self):
         with tempfile.TemporaryDirectory() as temporary:

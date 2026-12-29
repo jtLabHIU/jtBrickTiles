@@ -17,6 +17,10 @@ param (
 $addon_name = "jtBrickTiles"
 $script_name = "setup-windows-node.ps1"
 
+# Exit codes: 10 = nvm-windows or the Node.js version is not installed, 11 = switching failed,
+# 12 = any other failure. Other codes mean that this script could not run at all.
+$failureCode = 12
+
 # Stop on PowerShell errors so the catch block can report setup failures.
 $ErrorActionPreference = 'Stop'
 
@@ -58,6 +62,7 @@ try {
     # Install nvm-windows with winget when installation is allowed and nvm is missing.
     if ([string]::IsNullOrWhiteSpace($nvmPath)) {
         if ($SwitchOnly) {
+            $failureCode = 10
             throw 'nvm-windows is not installed. Run jtBrickTiles install first.'
         }
 
@@ -99,6 +104,7 @@ try {
     # Install the requested version unless SwitchOnly requires it to already exist.
     if (-not $nodeVersionIsInstalled) {
         if ($SwitchOnly) {
+            $failureCode = 10
             throw "Node.js $NodeVersion is not installed on Windows. Run jtBrickTiles install first."
         }
 
@@ -111,6 +117,7 @@ try {
     # Activate the requested Node.js version and report success.
     & $nvmPath use $NodeVersion
     if ($LASTEXITCODE -ne 0) {
+        $failureCode = 11
         throw "nvm-windows could not activate Node.js $NodeVersion (exit code $LASTEXITCODE)."
     }
 
@@ -120,5 +127,5 @@ try {
 # Report setup or activation errors to stderr and return a failure exit code.
 catch {
     [Console]::Error.WriteLine("Error: $($_.Exception.Message)")
-    exit 1
+    exit $failureCode
 }
