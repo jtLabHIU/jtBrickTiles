@@ -7,9 +7,6 @@
 
 ## jtBrickTiles（環境・コマンド）
 
-- **有効化でWindowsの起動に一度失敗しただけで、環境全体を準備し直す**：2026-12-27、WSLの起動直後に `powershell.exe` の起動が `UtilAcceptVsock … accept4 failed 110` で
-  失敗し、`scripts/activate` がWindowsのNode.jsを「準備できていない」と判断して、`install --no-clone` とDesktopのビルドを実行した。直後の起動は成功していた。
-  WSLからWindowsを起動できないだけの場合は、間を置いて試し直し、Node.jsがない場合と区別する案をユーザーに示す。
 - **`install` で `gh` と `shellcheck` を導入する**：どちらもUbuntuの標準のAPTにある（2026-12-28に確認。`gh` 2.46.0、`shellcheck` 0.11.0）。
   - `gh`（GitHub CLI）：エージェントがGitHub Actionsの実行結果と失敗時のログを読むために使う。`install` は導入だけを行い、ログインの方法を案内する。
     `gh auth login` はPCごとにユーザーが行う。権限を絞る場合は、対象を5つのリポジトリに限った読み取り専用のトークンも使える

@@ -14,7 +14,7 @@
 
 ## インストール仕様
 
-- リポジトリ取得順は `scratch-editor`、`scratch-desktop`、`s3h`、`pxt-jtbricktiles` です。有効化時は4つのリポジトリをすべて必須とし、いずれかが不足している場合はインストールを呼び出します。
+- リポジトリ取得順は `scratch-editor`、`scratch-desktop`、`s3h`、`pxt-jtbricktiles` です。有効化時は4つのリポジトリをすべて必須とし、いずれかが不足している場合は `jtBrickTiles install` を案内します。
 - `scripts/install` が実際のクローン先を準備し、`repos/` のシンボリックリンクを作成します。リンクを配置するファイルシステムはNTFSなどシンボリックリンクをサポートする必要があることをユーザーに案内します。
 - `--no-clone` なしの `jtBrickTiles install` は、不足しているリポジトリをクローンします。`--no-clone` を指定した場合は、不足しているリポジトリをクローンしません。
 - クローン先が指定されておらず `repos` のリンクが既にある場合は、`--no-clone` の有無にかかわらず、そのリンク先を利用します。
@@ -36,20 +36,31 @@
 - `scratch-editor/.nvmrc` がない場合など、必要なNode.jsバージョンを特定できない場合は、Node.jsをインストールしません。
 - `--no-clone` でリポジトリが不足している場合や `.nvmrc` がない場合は、`jtBrickTiles install` を実行するようユーザーに案内します。既存の `repos` リンクがある場合はリンク先を指定したコマンドを示し、ない場合は引数なしのコマンドと別のクローン先を絶対パスで追加する方法を示します。両方に該当する場合も案内は1回だけにします。
 - `--no-clone` でリポジトリやNode.jsバージョン情報が不足している場合は、準備可能な処理を終えた後に終了コード `10` を返し、他のインストールエラーと区別します。
+- Windowsでは、Node.jsの準備とDesktopのビルドが完了したリポジトリの場所とバージョンを `logs/node-update.state` に記録します。記録がない場合や、今のバージョン・場所と違う場合だけ、
+  インストールの最後にeditorとDesktopの `npm rebuild --foreground-scripts` と `build desktop --refresh` を実行し、記録し直します。比べる処理は `scripts/node-update-state.sh` にあります。
+  - 途中で失敗した場合は記録せず、次のインストールでやり直します。リポジトリなどが不足している場合（終了コード `10`）は実行しません。
+  - 作り直しが必要な場合は、最初にeditorとDesktopの操作のロックを取り、`build`・`start` の実行中なら何も変えずにエラーにします。ロックはビルドが終わるまで保ちます。
+  - `build` は記録がないと止まるため、インストールから呼ぶときは `ETROBO_ADDON_JTBRICKTILES_PREPARING` を設定して例外にします。
+  - `node_modules` は削除しませんが、内部の手動変更は上書きされる場合があります。フォーク元の取得・マージやjtS3Hのビルドは行いません。Node.jsの指定が変わらないソース更新を配布物へ反映する場合は `jtBrickTiles build dist` を実行します。
+- 同時に2つのインストールは実行できません。`logs/node-update.lock` をファイル記述子5でロックします（6〜9は `scripts/operation-locks.sh` が使います）。
 - インストール中に外部通信や管理者権限が必要な処理を行う場合は、その目的をユーザーに示します。失敗した場合は、原因と対処方法、または確認すべきログを案内します。
 
 ## 環境有効化の仕様
 
-- `scripts/activate` は主に `addonman open jtBrickTiles` から呼び出され、ビルドや実行に必要な環境を有効化します。
-- 有効化されたシェルでは `ETROBO_ADDON_JTBRICKTILES_ACTIVATION` を `activated` に設定し、有効化されていない場合は未設定にします。
-- nvm、必要なNode.jsバージョン、または `repos/scratch-editor/.nvmrc` が存在しない場合は、`jtBrickTiles install` を呼び出して準備します。
-- Windows側も必要に応じてnvmでNode.jsのバージョンを切り替え、環境が準備されていない場合は `jtBrickTiles install` を呼び出します。切り替えにも `scripts/setup-windows-node.ps1` を使います。
-- 環境変数 `ETROBO_ADDON_ACTIVATION_SOURCE` が `addonman` か `workspace`（VS Codeの自動タスク）の場合は、`--no-clone` を付けてインストールします。
-- `jtBrickTiles activate` を直接呼び出した場合は、`--no-clone` を指定せずにインストールします。リポジトリがそろっていて、Node.jsの更新だけが必要な場合は `--no-clone` を付けます。
-- `--no-clone` でリポジトリやNode.jsバージョン情報が不足している場合も、ユーザーに未準備の状態を案内したうえで有効化済みの対話Bashを起動します。Node.jsバージョンを特定できない場合は切り替えません。
-  この案内では、インストール仕様に従った `jtBrickTiles install` のコマンド例を目立つ形で示し、ユーザーに実行を促します。
-- その他のエラーで必要な環境を有効化できない場合は、有効化済みとはせず、ユーザーに原因と対処を案内します。
-- Windowsでは、Node.jsの準備とDesktopビルドが完了したリポジトリとバージョンを記録し、記録がない場合や指定バージョン・リポジトリが変わった場合は、有効化時に環境と依存関係を準備し直して `build desktop --refresh` を実行します。`node_modules` は削除せず、Windows npmの `install` と `rebuild --foreground-scripts` を使用しますが、内部の手動変更は上書きされる場合があります。途中で失敗した場合は記録せず、有効化しません。
-- この自動処理はフォーク元の取得・マージやjtS3Hのビルドを行いません。Node.jsの指定が変わらないソース更新を配布物へ反映する場合は `jtBrickTiles build dist` を実行します。
+- `scripts/activate` は主に `addonman open jtBrickTiles` から呼び出され、ビルドや実行に必要な環境を有効化します。行うのは、PATH・Node.jsの切り替え・別名の設定だけです。`install` と `build` は呼び出しません。
+- 不足や失敗があっても、有効化済みの対話シェルを必ず開きます。`ETROBO_ADDON_JTBRICKTILES_ACTIVATION` は `activated` に設定します。有効化されていない場合は未設定にします。
+- 不足や失敗は、シェルを開く前に1回だけ、理由と実行するコマンドを目立つ形で示します。
+
+| 状況 | 案内 |
+|---|---|
+| リポジトリ、`.nvmrc`、nvm、Node.js（WSL・Windows）の不足 | `jtBrickTiles install` のあとに `jtBrickTiles activate` |
+| Node.jsのバージョンかクローン先が `logs/node-update.state` の記録と違う（Windowsのみ） | 同上。Node.jsの切り替えまでは行う |
+| Windows PowerShellを起動できない | 2秒おきに2回まで試し直し、だめなら時間をおいて `jtBrickTiles activate`。`install` は勧めない |
+| Windowsのnvmの切り替えなどに失敗 | エラーを確かめて `jtBrickTiles activate` |
+
+- 問題が重なった場合は、Windowsを起動できないことを先に案内します（Windowsが動かないと `install` も失敗するため）。その次に `install` を案内します。
+- Windows側のNode.jsの切り替えには `scripts/setup-windows-node.ps1` を使います。終了コードは、未インストールが `10`、切り替えの失敗が `11`、スクリプトが動いたうえでのほかの失敗が `12` です。それ以外のコードは、PowerShellを起動できなかったとみなします。
+- Node.jsのバージョンを特定できない場合は切り替えません。
+- `addonman` が渡す `ETROBO_ADDON_ACTIVATION_SOURCE` は使いません。
 - `jtBrickTiles activate deactivate` または `jtBrickTiles activate --deactivate` では、Linux側のNode.jsをnvmのデフォルトバージョンに戻します。Windows側のNode.jsバージョンは変更しなくても構いません。
 - 有効化または無効化の最後に対話Bashを起動し、カレントディレクトリをアドオンディレクトリにします。
