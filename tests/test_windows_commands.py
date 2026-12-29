@@ -1386,6 +1386,67 @@ finally { Remove-Item -LiteralPath $base -Recurse -Force }
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse((self.root / "node-checks").exists())
 
+    def test_microbit_probe_runs_only_with_the_required_node(self):
+        folder = self.addon / "tests/device"
+        folder.mkdir(parents=True)
+        shutil.copy2(ROOT / "tests/device/microbit-probe.sh", folder / "microbit-probe.sh")
+        (self.desktop.parent / "s3h/node_modules/ws").mkdir(parents=True)
+        # Only the node.exe of nvm-windows, which has a space in its path here, may run the check.
+        node = self.root / "nvm node.exe"
+        node.write_text('#!/usr/bin/env bash\nprintf "%s\\n" "$@" > "$CALLS"\nexit 3\n')
+        node.chmod(0o755)
+        self.environment.update(NODE=str(node), WINDOWS_REPO=r"C:\repository target\scratch-editor",
+                                NODE_VERSIONS="selected v20 C:\\my nvm\\node.exe\r\npath v20 C:\\my nvm\\node.exe\r\n")
+        self.mock("wslpath", (
+            'if [ "$1" = "-u" ]; then if [ "$2" = "C:\\my nvm\\node.exe" ]; then echo "$NODE"; else exit 1; fi\n'
+            'elif [ "${2##*/}" = "scratch-editor" ]; then printf "%s\\n" "$WINDOWS_REPO"\n'
+            'else printf "%s\\n" "$2"; fi'
+        ))
+
+        def probe(*args):
+            return subprocess.run(["bash", str(folder / "microbit-probe.sh"), *args],
+                                  env=self.environment, capture_output=True, text=True)
+
+        # The result of the check is kept.
+        result = probe("uart", "abcde", "5")
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertEqual((self.root / "calls").read_text().splitlines(), [
+            str(folder / "microbit-probe.js"), str((self.desktop.parent / "s3h/node_modules/ws").resolve()),
+            "uart", "abcde", "5",
+        ])
+        (self.root / "calls").unlink()
+        node.rename(self.root / "moved")
+        result = probe("gatt", "abcde")
+        self.assertIn("Could not find Node.js for Windows from WSL: C:\\my nvm\\node.exe", result.stderr)
+        (self.root / "moved").rename(node)
+        self.environment["NODE_VERSIONS"] = "selected v22.1.0 C:\\my nvm\\node.exe\npath v22.1.0 C:\\my nvm\\node.exe\n"
+        result = probe("uart", "abcde")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Windows uses Node.js 22.1.0, but 20 is required", result.stderr)
+        self.assertIn("jtBrickTiles activate", result.stderr)
+        self.assertFalse((self.root / "calls").exists())
+
+    @unittest.skipUnless(
+        shutil.which("powershell.exe") and shutil.which("wslpath") and shutil.which("node.exe"),
+        "Windows PowerShell, wslpath and Node.js for Windows are required",
+    )
+    def test_windows_node_starts_the_microbit_probe_from_wsl(self):
+        windows_temp = subprocess.check_output(
+            ["powershell.exe", "-NoProfile", "-Command", "[Console]::Write($env:TEMP)"], text=True,
+        )
+        temporary_parent = subprocess.check_output(["wslpath", "-u", windows_temp], text=True).strip()
+        with tempfile.TemporaryDirectory(prefix="jtBrickTiles probe ", dir=temporary_parent) as temporary:
+            # This ws stops the script at once, so that nothing is sent to a running jtS3H.
+            (Path(temporary) / "index.js").write_text(
+                'module.exports = class { constructor (url) { console.log("opened", url); process.exit(0); } };\n'
+            )
+            ws, script = (subprocess.check_output(["wslpath", "-w", str(path)], text=True).strip()
+                          for path in (temporary, ROOT / "tests/device/microbit-probe.js"))
+            result = subprocess.run(["node.exe", script, ws, "uart", "abcde"],
+                                    capture_output=True, text=True, errors="replace", timeout=60)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("opened ws://localhost:5963/jtS3H", result.stdout)
+
     @unittest.skipUnless(
         shutil.which("powershell.exe") and shutil.which("wslpath"),
         "Windows PowerShell and wslpath are required",
