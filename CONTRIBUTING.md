@@ -20,6 +20,8 @@ AIエージェントが守る決まりは [AGENTS.md](AGENTS.md) にあります
    sudo apt install gh      # Macでは brew install gh
    gh auth login
    ```
+   Ubuntuの標準のAPTで入る `gh` 2.46.0では、`gh issue view`・`gh pr view` に `--json` を付けない場合と、`gh pr edit` が、
+   `Projects (classic) is being deprecated` と出て失敗します。GitHubの画面で見るか、この文書のコマンドを使ってください。
 3. scratch-editorとscratch-desktopはフォークなので、`gh` の宛先を大元ではなくjtLabHIUに決めておきます。
    ```sh
    (cd repos/scratch-editor && gh repo set-default jtLabHIU/scratch-editor)
@@ -85,6 +87,10 @@ gh pr create --web
 
 - 実装とは別の人か、別のセッションのエージェントが差分を読み、試したことと試していないことをコメントします。
 - 確認で変わったことは、マージの前にPRの本文にも反映します。本文がコミットの記録になるためです。
+  GitHubのPRの画面で「Edit」を選ぶか、本文を書いたファイルを用意して、次のように置き換えます。
+  ```sh
+  gh api -X PATCH repos/jtLabHIU/<リポジトリ>/pulls/<番号> -F body=@<本文のファイル> --jq .html_url
+  ```
 - pxt-jtbricktilesはMakeCodeがGitHubから直接取り込むため、実機での確認をマージの前に済ませます。
 
 ## 5. マージと片付け
