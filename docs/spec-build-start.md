@@ -1,6 +1,6 @@
 # ビルドと起動の仕様
 
-> [AGENTS.md](../AGENTS.md) から分けた文書です。`scripts/build`・`scripts/build-editor.sh`・`scripts/start` や、監視・停止の処理を変える前に読みます。
+> [AGENTS.md](../AGENTS.md) から分けた文書です。`scripts/build`・`scripts/build-editor.sh`・`scripts/flash`・`scripts/start` や、監視・停止の処理を変える前に読みます。
 > 検証の経緯は [build-start-verification.md](../records/archive/build-start-verification.md) にあります。
 
 ## 共通
@@ -12,13 +12,14 @@
 - 失敗した場合は、失敗した対象、原因、確認先を示します。
 - 同時実行は `scripts/operation-locks.sh` のロックで防ぎます。取るロックは次のとおりです。
 
-| コマンド | editor | desktop | s3h |
-|---|---|---|---|
-| `build editor`・`start editor` | ○ | | |
-| `build desktop`・`start desktop` | ○ | ○ | |
-| `build s3h` | | ○ | ○ |
-| `build dist` | ○ | ○ | ○ |
-| `start s3h` | | | ○ |
+| コマンド | editor | desktop | s3h | pxt |
+|---|---|---|---|---|
+| `build editor`・`start editor` | ○ | | | |
+| `build desktop`・`start desktop` | ○ | ○ | | |
+| `build s3h` | | ○ | ○ | ○ |
+| `build dist` | ○ | ○ | ○ | ○ |
+| `build microbit`・`flash` | | | | ○ |
+| `start s3h` | | | ○ | |
 
 ## build
 
@@ -30,6 +31,12 @@
   `--refresh` では、editorの `--refresh` と同じworkspaceをビルドします。`--rebuild` は受け付けません。
 - `build dist`：`build desktop --refresh` と同じ処理のあと、Desktopの `dist/win-unpacked` を作り、s3hと合わせて配布フォルダーを作ります。
 - `build s3h`：既存のDesktopの `dist/win-unpacked` とs3hを合わせて、配布フォルダーを作ります。Desktopはビルドしません。
+- `build microbit [uart|gatt]`：`pxt-jtbricktiles` の `microbit/build.sh` で、UART版・GATT版のV1用とV2用のhexを作ります。省略すると両方です。
+  - WSL側のNode.jsで、コマンドライン版のMakeCodeを動かします。
+  - 指定した分がすべてできたときだけ、リポジトリのhexを置き換えます。コミットはしません。
+  - 使ったMakeCodeの版が各プログラムの `THIRD_PARTY_NOTICES.md` の表と違う場合は、置き換えずにエラーにします。
+  - 実機で確かめていないhexが配布物に入らないように、`build dist`・`build s3h` からは呼び出しません。
+  - 確認用の `jtbricktiles-gatt-check` は対象にしません。
 - 配布フォルダーは `repos/jtBrickTiles-win32-x64`（クローン先の直下）で、既存のものは置き換えます。その中のアプリが実行中の場合は、ビルドを始める前にエラーにします。
   - 入り口は `jtBrickTiles.exe` です。中身はjtS3Hで、Desktopを起動します。s3hのアプリの名前は `jtS3H` のままで、組み立てるときにファイル名だけを変えます。
   - jtBrickTilesのリポジトリの中には置きません。WSL側のファイルシステムで、Windowsの `cmd.exe` が作業フォルダーにできないためです。
@@ -40,6 +47,14 @@
   3. `scripts/assemble-dist.sh` で、s3hのパッケージを `repos/` の一時フォルダーに移し、`microbit/` のUART版・GATT版（確認用の `jtbricktiles-gatt-check` は除く）と
      Desktopを加えます。完成してから既存の配布フォルダーと入れ替えるため、途中で失敗しても前の配布フォルダーが残ります。
   他者への再配布時には、別途ライセンスと対応ソースの条件を確認します。
+
+## flash
+
+- `flash [uart|gatt]`：リポジトリにあるhexを、USBでつないだmicro:bitに書き込みます。省略すると `uart` です。hexは作りません。
+- `scripts/windows-flash.ps1` が、MICROBITドライブの `DETAILS.TXT` からV1かV2かを調べ、合うhexを選びます。
+  1台もない場合、2台以上ある場合、版が分からない場合は、書き込まずにエラーにします。
+- コピーのあと、ドライブがつなぎ直されるまで待ち、`FAIL.TXT` があればその内容を示してエラーにします。
+  書き込みが終わるとドライブが外れるため、コピーのエラーだけでは失敗としません。
 
 ## start
 

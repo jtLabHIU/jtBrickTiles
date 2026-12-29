@@ -19,26 +19,13 @@
 
 ## ビルド・配布・依存関係
 
+- **GATT版のhexを作り直す**：今のhexは、プログラムの名前が `jtscratch-gatt` のまま。`jtBrickTiles build microbit gatt` で作り直し、V1とV2の実機で確かめてからコミットする
+- **`build microbit`・`flash` を汎用にする**（ユーザーの希望。時期は未定）：MakeCodeの任意のプロジェクトのフォルダーやhexを指定できるようにする
+
 
 ## Bluetooth（s3h）
 
 ## micro:bit拡張機能（micro:bit (GATT)・micro:bit (UART)）
-
-- **【既知の問題】UART版をBluetoothで使うと、micro:bitからの送り出しが止まる**：2026-12-25、確認用sb3で値を読み続けると、
-  置いたままでも数十秒〜1分ほどごとに、micro:bitからの返答とイベントが止まった（pogot・zozugのどちらのV2でも同じ。電池・USB給電、
-  PCの再起動、WindowsのBluetoothのオフ・オンでも変わらない）。同じ場所・同じmicro:bitで、GATT版は安定していた。
-  - s3hは、止まったのを見つけて自動でつなぎ直す（s3h `f5f68d7`・`d2d7321`）が、そのとき実行中のブロックは失敗する。
-    コンパスの校正中は `hi` にも答えないため、校正中にもつなぎ直してしまい、校正のあとは値が戻らずリセットが要る。
-  - 送り出しが止まると、確認用sb3が読む音の大きさ（`sl`）の処理も止まり、micro:bitのマイクのランプの点滅が止まる。目印になる。
-  - 原因は、UARTの送り出しが20バイトごとに相手の確認を待つindicationであることとみている（GATT版の値は確認を待たない通知で届く）。
-    2026-12-23〜24に安定していた理由は分からない。s3hで同時に送る行を4つに絞る案は、効果がはっきりせず取り消した。
-  - 当面は、V2をBluetoothで使うときはGATT版を勧める。UART版は、手順2のUSBシリアルを主に使う（USBシリアルにはこの問題はないとみている）。
-  - 対処の候補（進め方の手順5で決める）：indicationではなく通知で送る独自のBluetoothのサービスをC++で作る。`pxt-jtbricktiles` は `bluetooth` に
-    依存させないため、置き場所は固定のhexの側か別の拡張機能にする。作り込む前に、小さな試作で止まらなくなるかを確かめる
-    （MakeCodeの拡張機能にC++を入れるため、V1への対応、固定のhexを作る版（V2はv7・V1はv4）でのコンパイル、手順6のWeb Bluetoothからの
-    使い方も合わせて検討する）。作らない場合は、Bluetoothでの利用をGATT版に任せる。
-  - 切り分けに使った試験用のスクリプト（`uartprobe.js`・`eventprobe.js`・`hiprobe.js`・`reconnectprobe.js`。s3hにWebSocketで直接命令を送る）は、
-    2026-12-25に使った開発機のWindowsの `%TEMP%\jtuartprobe` にだけある（リポジトリには入れていない）。
 
 ## Tello・Wi-Fi・ネットワーク
 
@@ -244,8 +231,7 @@
 5. 固定のhexの作り直し（技術的要素3）と責務の分割
    - hexの作り直しと責務の分割は済み（worklogの2026-12-28）。micro:bitの中で動くものは `pxt-jtbricktiles`、ヘルパーアプリはs3h、
      全体を組み合わせるもの（配布フォルダーの組み立て、確認用sb3）はjtBrickTilesが持つ
-   - 残り：Bluetoothの送り出しを、通知で送る独自のサービス（C++）にするかを決める（micro:bit拡張機能の見出しの既知の問題）。
-     v7では、C++を含む設定のコンパイルが `legacy compile extension API is disabled` で失敗したため、v7で作れるかを先に確かめる
+   - Bluetoothの送り出しは、C++の独自のサービスにせず、V2用のプログラムの変更で止まらないようにした（worklogの2026-12-29）。手順5はすべて済み
 6. Web Bluetooth（技術的要素2の進める順番の3と4）
    - 特性の一覧を `BluetoothPortal` として移植する
    - UART版、GATT版の順にWeb Bluetoothの経路を加える。模擬の `navigator.bluetooth` のテストと、localhost・GitHub Pages・ChromeBookでの実機で確かめる

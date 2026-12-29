@@ -27,7 +27,8 @@ class WindowsCommandsTests(unittest.TestCase):
         for name in ("build", "build-editor.sh", "assemble-dist.sh", "start", "operation-locks.sh",
                      "windows-npm.sh", "windows-npm.ps1", "windows-environment.ps1", "windows-stop.ps1",
                      "windows-port-check.ps1", "windows-process-tree.ps1",
-                     "windows-s3h-watch.ps1", "setup-windows-node.ps1"):
+                     "windows-s3h-watch.ps1", "setup-windows-node.ps1",
+                     "flash", "windows-flash.ps1"):
             shutil.copy2(ROOT / "scripts" / name, self.scripts / name)
         (self.scripts / "build-editor.sh").write_text(
             '#!/usr/bin/env bash\n'
@@ -528,6 +529,138 @@ class WindowsCommandsTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("s3h packaging failed", result.stderr)
         self.assertIn("s3h failure", (self.addon / "logs/build_s3h.log").read_text())
+
+    def test_build_microbit_runs_the_builder_of_the_extension(self):
+        builder = self.desktop.parent / "pxt-jtbricktiles/microbit/build.sh"
+        result = self.run_command("build", "microbit")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("pxt-jtbricktiles is missing", result.stderr)
+        builder.parent.mkdir(parents=True)
+        builder.write_text('echo "microbit-build $*" >> "$CALLS"\necho "builder output"\nexit "${BUILDER_RESULT:-0}"\n')
+        self.mock("npx", "exit 0")
+        for args, expected in (((), ""), (("uart",), "uart"), (("gatt",), "gatt")):
+            result = self.run_command("build", "microbit", *args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((self.root / "calls").read_text().splitlines()[-1].strip(),
+                             f"microbit-build {expected}".strip())
+        self.assertIn("builder output", (self.addon / "logs/build_pxt-jtbricktiles.log").read_text())
+        self.environment["BUILDER_RESULT"] = "1"
+        result = self.run_command("build", "microbit")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("were not replaced", result.stderr)
+
+        # Only the names of the shipped programs are accepted, after the target.
+        (self.root / "calls").unlink()
+        for args in (("microbit", "gatt-check"), ("microbit", "uart", "gatt"), ("microbit", "--refresh"),
+                     ("uart",), ("editor", "uart")):
+            self.assertNotEqual(self.run_command("build", *args).returncode, 0, args)
+        # Two commands do not use the hex files at the same time.
+        lock = self.addon / "logs/operation-pxt.lock"
+        with subprocess.Popen(["flock", str(lock), "-c", "echo locked; read line"],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as holder:
+            self.assertEqual(holder.stdout.readline(), "locked\n")
+            for command in (("build", "microbit"), ("flash",)):
+                result = self.run_command(*command)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("already being used", result.stderr)
+            holder.communicate("\n", timeout=10)
+        self.assertFalse((self.root / "calls").exists())
+
+    def test_flash_passes_the_hex_files_of_the_program(self):
+        self.prepare_dist()
+        self.mock("wslpath", 'printf "%s\\n" "$2"')
+        for args, program in (((), "uart"), (("uart",), "uart"), (("gatt",), "gatt")):
+            result = self.run_command("flash", *args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            call = (self.root / "calls").read_text().splitlines()[-1]
+            folder = self.desktop.parent / f"pxt-jtbricktiles/microbit/jtbricktiles-{program}"
+            self.assertIn(f"-V1Hex {folder}/jtbricktiles-{program}-v1.hex", call)
+            self.assertIn(f"-V2Hex {folder}/jtbricktiles-{program}-v2.hex", call)
+        (self.root / "calls").unlink()
+        for args in (("gatt-check",), ("uart", "gatt")):
+            result = self.run_command("flash", *args)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Invalid flash arguments", result.stderr)
+        (folder / "jtbricktiles-gatt-v1.hex").unlink()
+        result = self.run_command("flash", "gatt")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("jtbricktiles-gatt-v1.hex", result.stderr)
+        self.assertFalse((self.root / "calls").exists())
+        self.mock("powershell.exe", "exit 1")
+        result = self.run_command("flash")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("was not written", result.stderr)
+
+    @unittest.skipUnless(
+        shutil.which("powershell.exe") and shutil.which("wslpath"),
+        "Windows PowerShell and wslpath are required",
+    )
+    def test_windows_flash_chooses_the_hex_and_checks_the_result(self):
+        # Replace the drives of the micro:bits with folders, and the copy with one that remounts the drive.
+        script = r"""
+$ErrorActionPreference = 'Stop'
+$base = Join-Path ([IO.Path]::GetTempPath()) ('jtbricktiles flash ' + [guid]::NewGuid())
+$null = New-Item -ItemType Directory $base
+try {
+    foreach ($version in 'v1', 'v2') { Set-Content (Join-Path $base "$version.hex") $version }
+    function global:Set-Details($letter, $id, $count) {
+        Microsoft.PowerShell.Management\Set-Content "${letter}:\DETAILS.TXT" @("Unique ID: $id", "Remount count: $count")
+    }
+    function global:Get-Volume {
+        foreach ($letter in $global:boards.Keys) {
+            [pscustomobject]@{DriveLetter = $letter; FileSystemLabel = $global:label}
+        }
+    }
+    function global:Copy-Item($LiteralPath, $Destination, [switch]$Force) {
+        $letter = $Destination.Split(':')[0]
+        $global:written = Get-Content -LiteralPath $LiteralPath
+        if ($global:reason -eq 'stuck') { return }
+        Set-Details $letter $global:boards[$letter] 1
+        if ($global:reason) { Set-Content "${letter}:\FAIL.TXT" $global:reason }
+        if ($global:broken) { throw 'device lost' }
+    }
+    $number = 0
+    function Test-Flash($name, $boards, $label = 'MICROBIT', $reason, $broken) {
+        $global:boards = $boards; $global:label = $label; $global:reason = $reason; $global:broken = $broken
+        $global:written = 'nothing'
+        foreach ($letter in $boards.Keys) {
+            $script:number++
+            $root = Join-Path $base "drive$script:number"
+            $null = New-Item -ItemType Directory $root
+            if (Get-PSDrive $letter -ErrorAction SilentlyContinue) { Remove-PSDrive $letter -Scope Global }
+            $null = New-PSDrive $letter FileSystem $root -Scope Global
+            Set-Details $letter $boards[$letter] 0
+        }
+        $null = & 'HELPER' -V1Hex (Join-Path $base 'v1.hex') -V2Hex (Join-Path $base 'v2.hex') -TimeoutSeconds 1
+        "$name $LASTEXITCODE $global:written"
+    }
+    Test-Flash 'v1' @{jtTestA = '9901000012345'}
+    Test-Flash 'v2' @{jtTestA = '9904000012345'}
+    Test-Flash 'copy-error' @{jtTestA = '9904000012345'} -broken yes
+    Test-Flash 'refused' @{jtTestA = '9904000012345'} -reason 'The transfer timed out.'
+    Test-Flash 'stuck' @{jtTestA = '9904000012345'} -reason stuck
+    Test-Flash 'none' @{}
+    Test-Flash 'two' @{jtTestA = '9904000012345'; jtTestB = '9901000012345'}
+    Test-Flash 'unknown' @{jtTestA = '1234000012345'}
+    Test-Flash 'maintenance' @{jtTestA = '9904000012345'} -label MAINTENANCE
+}
+finally { Remove-Item -LiteralPath $base -Recurse -Force }
+"""
+        helper = subprocess.check_output(
+            ["wslpath", "-w", str(ROOT / "scripts/windows-flash.ps1")], text=True).strip()
+        encoded = base64.b64encode(("$ProgressPreference = 'SilentlyContinue'\n" +
+                                    script.replace("HELPER", helper)).encode("utf-16-le")).decode()
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+            capture_output=True, text=True, errors="replace", timeout=60,
+        )
+        self.assertEqual([line.strip() for line in result.stdout.splitlines()], [
+            "v1 0 v1", "v2 0 v2", "copy-error 0 v2", "refused 1 v2", "stuck 1 v2", "none 1 nothing",
+            "two 1 nothing", "unknown 1 nothing", "maintenance 1 nothing",
+        ], result.stderr)
+        for message in ("The transfer timed out.", "did not finish", "No micro:bit was found",
+                        "2 micro:bits are connected", "Unknown micro:bit version: 1234", "maintenance mode"):
+            self.assertIn(message, result.stderr)
 
     def test_start_s3h_does_not_build_and_port_conflicts_abort(self):
         s3h = self.desktop.parent / "s3h"

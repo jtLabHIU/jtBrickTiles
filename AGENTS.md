@@ -16,9 +16,10 @@
 - `scripts/jtbricktiles` は `jtBrickTiles` の小文字エイリアスです。
 - `scripts/install` はリポジトリ、Node.js/nvm、OS依存パッケージを準備します。
 - `scripts/activate` は `.nvmrc` に指定されたNode.jsを有効化し、対話シェルを起動します。
-- `scripts/build` はeditor、s3h、Desktop、配布物を対象にビルドします。
+- `scripts/build` はeditor、s3h、Desktop、配布物、micro:bitのプログラムのhexを対象にビルドします。
 - `scripts/build-editor.sh` はGUIと指定された関連workspaceをビルドし、必要に応じてDesktopにリンクします。
 - `scripts/assemble-dist.sh` は、s3hが作ったjtS3Hのパッケージに、Desktopとmicro:bitのプログラムを加えて、配布フォルダー `repos/jtBrickTiles-win32-x64` を作ります。
+- `scripts/flash` は、USBでつないだmicro:bitに、micro:bitのプログラムのhexを書き込みます。
 - `scripts/start` はeditor、s3h、Desktopを対象に開発用の実行を開始します。
 - `scripts/repos` はscratch-editor、scratch-desktop、s3h、pxt-jtbricktilesとjtBrickTiles自体を、それぞれの追跡先とfast-forwardだけでpull・pushします。クローン先の切り替え（`switch`）と、使っていないクローン先の削除（`delete`）も行います。
 - `scripts/operation-locks.sh` は対象ごとの同時実行を制限します。
@@ -73,7 +74,7 @@ Windows側での実行を優先し、Ubuntu側での実行方法や依存関係�
   拡張機能との分担の詳細は、s3hの `AGENTS.md` にあります。
 - pxt-jtbricktiles: micro:bitの中で動くもの。使う人のプログラムに取り込むMakeCodeの拡張機能（命令の実行と、Scratchとのメッセージのやりとり）と、
   Bluetoothで使うmicro:bitのプログラムとhex（`microbit/`）です。
-  MakeCodeがGitHubから直接取り込むため、jtBrickTilesの `build`・`start` の対象にはしません。
+  拡張機能はMakeCodeがGitHubから直接取り込むため、jtBrickTilesの `build`・`start` の対象にはしません。hexは `build microbit` で作り、`flash` で書き込みます。
 
 `AGENTS.md` と `docs/` の文書を、あわせて「AGENTS.md群」と呼びます。s3hとpxt-jtbricktilesの `AGENTS.md` も含みます。AGENTS.md群は必要に応じて更新してよいが、更新する前に方針をユーザーに確認する。
 
@@ -86,7 +87,7 @@ Windows側での実行を優先し、Ubuntu側での実行方法や依存関係�
 |---|---|
 | `scripts/install`・`scripts/activate`、Node.jsや依存関係の準備、パスと環境変数 | [docs/spec-install.md](docs/spec-install.md) |
 | `scripts/repos`・`scripts/repository-checks.sh`、クローン先の切り替え・削除 | [docs/spec-repos.md](docs/spec-repos.md) |
-| `scripts/build`・`scripts/build-editor.sh`・`scripts/start`・`scripts/operation-locks.sh`、変更の監視、プロセスの停止 | [docs/spec-build-start.md](docs/spec-build-start.md) |
+| `scripts/build`・`scripts/build-editor.sh`・`scripts/flash`・`scripts/start`・`scripts/operation-locks.sh`、変更の監視、プロセスの停止 | [docs/spec-build-start.md](docs/spec-build-start.md) |
 | `scripts/`・`tests/` のすべての変更（上の文書とあわせて読む）、サブコマンドや仕様の追加 | [docs/scripts-guide.md](docs/scripts-guide.md) |
 | scratch-editorの変更・テスト・コミット | [docs/scratch-editor.md](docs/scratch-editor.md) |
 | s3hの変更・テスト・コミット | [repos/s3h/AGENTS.md](repos/s3h/AGENTS.md) |
@@ -169,6 +170,10 @@ jtBrickTiles build [editor] [--rebuild|--refresh]
 jtBrickTiles build desktop [--refresh]
 jtBrickTiles build s3h
 jtBrickTiles build dist
+
+# micro:bitのプログラムのhexを作る・USBでつないだmicro:bitに書き込む
+jtBrickTiles build microbit [uart|gatt]
+jtBrickTiles flash [uart|gatt]
 
 # editor、s3h、Desktopの起動
 jtBrickTiles start [editor] [--rebuild|--refresh]

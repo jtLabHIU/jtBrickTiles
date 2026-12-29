@@ -38,7 +38,7 @@ fi
 
 # Do not move anything while a build or start is running.
 source "$addon_dir/scripts/operation-locks.sh" || fail "Could not load operation-locks.sh."
-for target in editor s3h desktop; do
+for target in editor s3h desktop pxt; do
     lock_target "$target" || exit 1
 done
 

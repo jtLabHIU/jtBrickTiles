@@ -63,7 +63,7 @@ delete_location() {
         fi
         . "$addon_dir/scripts/$name"
     done
-    for name in editor desktop s3h; do
+    for name in editor desktop s3h pxt; do
         lock_target "$name" || return 1
     done
 
@@ -224,8 +224,8 @@ pull_repository() {
     local repo_dir="$2"
 
     # Do not change sources while a build or start of the same target is running.
-    # The MakeCode extension and the addon itself have no build lock.
-    if [ "$target" != "pxt" ] && [ "$target" != "jtBrickTiles" ] && ! lock_target "$target"; then
+    # The addon itself has no build lock.
+    if [ "$target" != "jtBrickTiles" ] && ! lock_target "$target"; then
         return 1
     fi
     if ! git -C "$repo_dir" pull --ff-only; then

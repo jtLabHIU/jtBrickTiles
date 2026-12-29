@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Write a micro:bit program to the micro:bit connected by USB.
+addon_name="jtBrickTiles"
+addon_dir="$ETROBO_ADDON/$addon_name"
+ver="$(git -C "$addon_dir" log -1 --date=short --format="%cd.%h" -- scripts/flash)"
+usage="usage: jtBrickTiles flash [uart|gatt]"
+
+if [ "$1" == "--help" ] || [ "$1" == "usage" ]; then
+    echo "$usage"
+    exit 0
+elif [ "$1" == "--version" ] || [ "$1" == "version" ] || [ "$1" == "ver" ]; then
+    echo "Ver.$ver"
+    exit 0
+fi
+program="${1:-uart}"
+if [ "$#" -gt 1 ] || { [ "$program" != "uart" ] && [ "$program" != "gatt" ]; }; then
+    echo "Error: Invalid flash arguments: $*. $usage" >&2
+    exit 1
+fi
+if [ -z "$ETROBO_OS" ]; then
+    echo "Error: etrobo environment not detected. Run jtBrickTiles activate first." >&2
+    exit 1
+fi
+if [ "$ETROBO_OS" != "win" ]; then
+    echo "Error: jtBrickTiles flash is only available on Windows." >&2
+    exit 1
+fi
+if [ "$(command -v powershell.exe)" == "" ] || [ "$(command -v wslpath)" == "" ]; then
+    echo "Error: powershell.exe and wslpath are required to write to a micro:bit." >&2
+    exit 1
+fi
+
+# Do not read the hex files while they are being made or updated.
+. "$addon_dir/scripts/operation-locks.sh"
+lock_target pxt || exit 1
+
+# Write one of two hex files, for the V1 and the V2, to the connected micro:bit.
+flash_hex() {
+    local helper hex path windows_paths=()
+    helper="$addon_dir/scripts/windows-flash.ps1"
+    for hex in "$1" "$2"; do
+        if [ ! -s "$hex" ]; then
+            echo "Error: micro:bit program file is missing: $hex" >&2
+            echo "Run jtBrickTiles repos pull pxt, or jtBrickTiles install if the repository is missing." >&2
+            return 1
+        fi
+    done
+    for path in "$helper" "$1" "$2"; do
+        # Windows cannot follow the repos link, so pass the real path.
+        if ! path="$(realpath -e -- "$path")" || ! path="$(wslpath -w "$path")" || [ -z "$path" ]; then
+            echo "Error: Could not convert the paths for Windows." >&2
+            return 1
+        fi
+        windows_paths+=("$path")
+    done
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${windows_paths[0]}" \
+        -V1Hex "${windows_paths[1]}" -V2Hex "${windows_paths[2]}"
+}
+
+folder="$addon_dir/repos/pxt-jtbricktiles/microbit/jtbricktiles-$program"
+if ! flash_hex "$folder/jtbricktiles-$program-v1.hex" "$folder/jtbricktiles-$program-v2.hex"; then
+    echo "Error: The program was not written." >&2
+    exit 1
+fi

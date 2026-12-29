@@ -3,7 +3,7 @@
 addon_name="jtBrickTiles"
 addon_dir="$ETROBO_ADDON/$addon_name"
 ver="$(git -C "$addon_dir" log -1 --date=short --format="%cd.%h" -- scripts/build)"
-usage="usage: jtBrickTiles build [editor|s3h|desktop|dist] [--rebuild|--refresh]"
+usage="usage: jtBrickTiles build [editor|s3h|desktop|dist] [--rebuild|--refresh] | microbit [uart|gatt]"
 
 if [ "$1" == "--help" ] || [ "$1" == "usage" ]; then
     echo "$usage"
@@ -13,12 +13,19 @@ elif [ "$1" == "--version" ] || [ "$1" == "version" ] || [ "$1" == "ver" ]; then
     exit 0
 fi
 
-unset target mode
+unset target mode program
 for argument in "$@"; do
     case "$argument" in
-        editor|s3h|desktop|dist)
+        editor|s3h|desktop|dist|microbit)
             if [ -n "$target" ]; then echo "Error: Specify one build target. $usage" >&2; exit 1; fi
             target="$argument"
+            ;;
+        uart|gatt)
+            if [ "$target" != "microbit" ] || [ -n "$program" ]; then
+                echo "Error: Invalid build argument: $argument. $usage" >&2
+                exit 1
+            fi
+            program="$argument"
             ;;
         --rebuild|--refresh)
             if [ -n "$mode" ]; then echo "Error: Specify one rebuild option. $usage" >&2; exit 1; fi
@@ -31,7 +38,7 @@ for argument in "$@"; do
     esac
 done
 target="${target:-editor}"
-if { [ "$target" == "s3h" ] || [ "$target" == "dist" ]; } && [ -n "$mode" ]; then
+if { [ "$target" == "s3h" ] || [ "$target" == "dist" ] || [ "$target" == "microbit" ]; } && [ -n "$mode" ]; then
     echo "Error: $target does not accept rebuild options." >&2
     exit 1
 fi
@@ -53,11 +60,13 @@ if [ "$ETROBO_OS" != "win" ]; then
 fi
 . "$addon_dir/scripts/operation-locks.sh"
 . "$addon_dir/scripts/windows-npm.sh"
-if [ "$target" != "s3h" ]; then lock_target editor || exit 1; fi
+if [ "$target" != "s3h" ] && [ "$target" != "microbit" ]; then lock_target editor || exit 1; fi
 if [ "$target" == "desktop" ] || [ "$target" == "dist" ] || [ "$target" == "s3h" ]; then
     lock_target desktop || exit 1
 fi
 if [ "$target" == "s3h" ] || [ "$target" == "dist" ]; then lock_target s3h || exit 1; fi
+# The distribution folder takes the hex files that "build microbit" replaces.
+if [ "$target" == "s3h" ] || [ "$target" == "dist" ] || [ "$target" == "microbit" ]; then lock_target pxt || exit 1; fi
 
 desktop_dir="$addon_dir/repos/scratch-desktop"
 s3h_dir="$addon_dir/repos/s3h"
@@ -105,6 +114,30 @@ build_s3h() {
     fi
 }
 
+# Make the hex files of the micro:bit programs in pxt-jtbricktiles.
+build_microbit() {
+    local log_file="$logs_dir/build_pxt-jtbricktiles.log"
+    local builder="$addon_dir/repos/pxt-jtbricktiles/microbit/build.sh"
+    if [ ! -f "$builder" ]; then
+        echo "Error: pxt-jtbricktiles is missing: $builder. Run jtBrickTiles install first." >&2
+        return 1
+    fi
+    # MakeCode runs in WSL; the npx of Windows cannot use its temporary folder.
+    case "$(command -v npx)" in
+        ""|/mnt/*)
+            echo "Error: npx for Linux was not found. Run jtBrickTiles activate first." >&2
+            return 1
+            ;;
+    esac
+    if ! : > "$log_file"; then echo "Error: Could not write build log: $log_file" >&2; return 1; fi
+    echo "Building the micro:bit programs. Log: $log_file" | tee -a "$log_file" || return 1
+    if ! bash "$builder" "$@" 2>&1 | tee -a "$log_file"; then
+        echo "Error: The micro:bit programs could not be built; the hex files were not replaced. See $log_file" >&2
+        return 1
+    fi
+    echo "Check the new hex files on a V1 and a V2 before committing them."
+}
+
 case "$target" in
     editor)
         if [ -n "$mode" ]; then bash "$addon_dir/scripts/build-editor.sh" "$mode"
@@ -115,6 +148,9 @@ case "$target" in
         else build_desktop --rebuild; fi
         ;;
     s3h) build_s3h ;;
+    microbit)
+        if [ -n "$program" ]; then build_microbit "$program"; else build_microbit; fi
+        ;;
     dist)
         # Stop before the long Desktop build if the distribution folder is running or a micro:bit program is missing.
         if ! bash "$addon_dir/scripts/assemble-dist.sh" --check-start; then

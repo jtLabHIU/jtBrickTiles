@@ -110,7 +110,7 @@ if [ -n "$switch_from" ]; then
         exit 1
     fi
     . "$addon_dir/scripts/operation-locks.sh"
-    for target in editor desktop s3h; do
+    for target in editor desktop s3h pxt; do
         lock_target "$target" || exit 1
     done
 
@@ -776,7 +776,7 @@ if [ -n "$switch_from" ]; then
     echo "Activating the new location. On Windows this rebuilds Desktop, which may take a while."
     echo "If it fails, run 'jtBrickTiles activate' to retry. Reopen the VS Code window afterwards."
     # Release the operation locks, which the build and the new shell must not inherit.
-    exec 7>&- 8>&- 9>&-
+    exec 6>&- 7>&- 8>&- 9>&-
     unset ETROBO_ADDON_ACTIVATION_SOURCE
     export ETROBO_ADDON_JTBRICKTILES_INSTALLED="installed"
     exec "$addon_dir/scripts/activate"

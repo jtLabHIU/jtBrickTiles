@@ -4,7 +4,7 @@
 
 ## リポジトリ更新の仕様
 
-- `jtBrickTiles repos pull` は、対象のリポジトリの現在のブランチで `git pull --ff-only` を実行します。scratch-editor・scratch-desktop・s3hでは対象の `build`・`start` と同じロックを取り、実行中の場合は待たずにエラーにします。pxt-jtbricktilesとjtBrickTilesにはロックがありません。
+- `jtBrickTiles repos pull` は、対象のリポジトリの現在のブランチで `git pull --ff-only` を実行します。対象の `build`・`start`・`flash` と同じロックを取り、実行中の場合は待たずにエラーにします。jtBrickTilesにはロックがありません。
 - `jtBrickTiles repos push` は、追跡先をfetchし、追跡先が現在のブランチの祖先の場合だけ `git push <remote> HEAD:<追跡先>` を実行します。遅れや分岐がある場合はpushせず、`repos pull` を案内します。forceは使いません。
 - 対象は `editor`（scratch-editor）、`desktop`（scratch-desktop）、`s3h`、`pxt`（pxt-jtbricktiles）、`jtBrickTiles`（アドオン自体。`records/` などを含む）で、省略時は5つすべてです。pullで実行中のスクリプト自体が書き換わる場合があるため、jtBrickTilesは最後に処理します。
 - ブランチが外れている場合や追跡先がない場合はそのリポジトリをエラーにし、他のリポジトリの処理は続けます。1つでも失敗した場合は、失敗したリポジトリを示して終了コード1を返します。

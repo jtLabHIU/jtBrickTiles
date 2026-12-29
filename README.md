@@ -156,8 +156,8 @@ These commands update or publish scratch-editor (`editor`), scratch-desktop
 (`desktop`), s3h, pxt-jtbricktiles (`pxt`), and this addon itself (`jtBrickTiles`,
 including `records/`) with fast-forward only; without a target they handle all five, with the addon
 last because pulling it may replace the running scripts. `pull` runs
-`git pull --ff-only` on the current branch. For scratch-editor,
-scratch-desktop, and s3h it takes the same lock as `build` and `start` for that
+`git pull --ff-only` on the current branch. For the repositories
+other than this addon it takes the same lock as `build` and `start` for that
 target, so stop a running `start` (or wait for a build) first. `push` fetches the upstream and pushes the current branch to it only when
 the upstream can fast-forward; a branch that is behind or has diverged is not
 pushed, and the command asks you to pull first. Neither command forces,
@@ -230,6 +230,8 @@ jtBrickTiles build [editor] [--rebuild|--refresh]
 jtBrickTiles build desktop [--refresh]
 jtBrickTiles build s3h
 jtBrickTiles build dist
+jtBrickTiles build microbit [uart|gatt]
+jtBrickTiles flash [uart|gatt]
 jtBrickTiles start [editor] [--rebuild|--refresh]
 jtBrickTiles start s3h
 jtBrickTiles start desktop
@@ -274,6 +276,21 @@ electron-builder's native dependency rebuild and may modify its dependencies.
 s3h uses the same electron-builder version, outputs an unpacked directory
 without ASAR, and may also rebuild and modify native dependencies.
 
+`build microbit` makes the hex files of the micro:bit programs in
+`repos/pxt-jtbricktiles/microbit` for the V1 and the V2: of `uart`, `gatt`, or both
+without an argument. It downloads and runs the command line tool of MakeCode with the
+Node.js of WSL, and needs a network connection. It replaces the hex files in the
+repository only when all of them were made, and does not commit them. If MakeCode is
+no longer the version in the program's `THIRD_PARTY_NOTICES.md`, it stops without
+replacing them. Hex files made this way cannot be opened in the MakeCode editor; use
+the sources instead. `build dist` and `build s3h` do not make them: they ship the
+files in the repository, so check new ones on a V1 and a V2 first.
+
+`flash` writes the existing hex file of `uart` (default) or `gatt` to the micro:bit
+connected by USB, replacing the program on it. It finds out whether it is a V1 or a V2
+and chooses the file. It stops without writing if no micro:bit or more than one is
+connected. Connect the micro:bit directly, because writing through a USB hub can fail.
+
 `start s3h` runs its source directly, without `build s3h`, and restarts it
 when `src`, `asset`, or `package.json` changes. Exiting s3h normally also
 stops the watcher and returns to the shell. After an abnormal exit, the
@@ -306,8 +323,8 @@ Builds overwrite generated workspace and Desktop files, and `build dist` or
 `build s3h` replaces the s3h package. Desktop builds change Windows npm's
 global GUI link and Desktop's `node_modules`; an existing link to a different
 checkout is rejected. Desktop media fetching and packaging can access the
-network. Logs in `logs/build_scratch-editor.log`, `logs/build_scratch-desktop.log`
-and `logs/build_s3h.log` are replaced on each corresponding build.
+network. Logs in `logs/build_scratch-editor.log`, `logs/build_scratch-desktop.log`,
+`logs/build_s3h.log` and `logs/build_pxt-jtbricktiles.log` are replaced on each corresponding build.
 Existing Linux-installed `node_modules` must be preserved or removed before
 preparing Windows dependencies; the installer rejects a `.bin` directory
 without Windows `.cmd` files, but cannot detect every mixed tree.
