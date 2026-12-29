@@ -54,6 +54,7 @@ required_node_version() {
 }
 
 # Stop when Windows would run another Node.js version. Needs windows-npm.sh.
+# On success, windows_node_path is the Windows path of the checked node.exe.
 require_windows_node_version() {
     local required versions selected first first_path
     # The installer has just switched the version by itself.
@@ -68,6 +69,7 @@ require_windows_node_version() {
     versions="$(printf '%s' "$versions" | tr -d '\r')"
     selected="$(normalize_node_version "$(printf '%s\n' "$versions" | sed -n 's/^selected \([^ ]*\) .*/\1/p')")"
     first="$(normalize_node_version "$(printf '%s\n' "$versions" | sed -n 's/^path \([^ ]*\) .*/\1/p')")"
+    windows_node_path="$(printf '%s\n' "$versions" | sed -n 's/^selected [^ ]* //p')"
     first_path="$(printf '%s\n' "$versions" | sed -n 's/^path [^ ]* //p')"
     if [ -z "$selected" ] || [ -z "$first" ]; then
         echo "Error: Could not check which Node.js version Windows uses, so nothing was started." >&2

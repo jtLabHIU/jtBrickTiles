@@ -37,8 +37,17 @@
 
 - **対象**：Windowsの `node.exe`・`npm.cmd` を使う処理。nvm-windowsの切り替えは、PC全体に効きます。
 - **起きたこと**：`windows-npm.ps1` は `NVM_SYMLINK` のものを、s3hの `build.command` はPATHの先頭のものを使います。別にインストールしたNode.jsが残っていると、食い違うことがあります。
-- **対応**：版を確かめるときは両方を調べます。`C:\Program Files\nodejs` のような場所を直接書きません。nvm-windowsとは別のNode.jsの場合があるためです。
-- 2026-12、PR #7
+- **対応**：版を確かめるときは両方を調べます。`require_windows_node_version` を使うと、確かめた `node.exe` の場所が `windows_node_path` に入ります。
+  `C:\Program Files\nodejs` のような場所を直接書きません。nvm-windowsとは別のNode.jsの場合があるためです。
+- 2026-12、PR #7・Issue #9
+
+## WindowsのNode.js 24は、WSL側に置いたスクリプトを起動できないことがある
+
+- **対象**：WSLのファイルシステムにある `.js` を、Windowsの `node.exe` に渡す処理。
+- **起きたこと**：`Cannot read package config \\?\UNC\wsl.localhost\package.json` で、スクリプトの1行目より前に止まりました。Node.jsは `package.json` を親のフォルダーへ順に探し、
+  WSLの共有の一番上（`\\wsl.localhost`）で読み取りに失敗します。22.13.1では起きず、24.23.0では毎回起きました。`.cjs` にしても、標準入力から渡しても同じです。
+- **対応**：スクリプトと同じフォルダーに `package.json` を置くと、そこで探すのをやめます（例：`tests/device/package.json`）。
+- 2026-12、Issue #9
 
 ## 模擬のコマンドのテストだけでは、本物の `install` の動作は分からない
 

@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Keeps Node.js 24 for Windows from looking for package.json in the parents, which fails at \\\\wsl.localhost. See docs/knowledge/scripts-and-environment.md.",
+  "type": "commonjs"
+}

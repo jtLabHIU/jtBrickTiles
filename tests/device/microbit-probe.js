@@ -187,7 +187,8 @@ const checkGatt = async (seconds, connection) => {
 };
 
 socket.on('error', error => {
-    console.error(`Error: Could not connect to jtS3H: ${error.message}. Run jtBrickTiles start s3h first.`);
+    // Newer versions of Node.js leave the message empty when every address of localhost refuses.
+    console.error(`Error: Could not connect to jtS3H: ${error.message || error.code}. Run jtBrickTiles start s3h first.`);
     process.exit(1);
 });
 socket.on('open', async () => {
