@@ -5,7 +5,7 @@
 
 - ここに残すのは、作業した日で直近の約3日分です。それより前は、月ごとに `archive/worklog-<年>-<月>.md` にあります
   （例：[2026年12月](archive/worklog-2026-12.md)）。ほかの文書の「worklogの2026-12-25」のような記載は、日付からファイルを探します。
-- 移行段階（2026年12月9日まで）の詳しい経緯は、アーカイブ [s3h_migration_issue.md](migration/s3h_migration_issue.md) にあります。
+- 移行段階（2026年12月9日まで）の詳しい経緯は、アーカイブ [s3h_migration_issue.md](archive/migration/s3h_migration_issue.md) にあります。
 - 1項目は10行ほどを目安に、問題・原因・対処・確認の結果・決めたことだけを書きます。
   今後も守ることや仕様はREADMEやAGENTS.md群に書き、ここには重ねて書きません。
 
@@ -139,7 +139,7 @@
 
 - **問題**：Scratchの[商標ガイドライン](https://mitscratch.freshdesk.com/en/support/solutions/articles/4000232107-scratch-trademark-guidelines)は、
   許可なく製品などの名前に `Scratch` を使うことを禁じていて、`jtScratch` という名前が当てはまるとみられます。
-- **対処**：5つのリポジトリの名前を `jtBrickTiles`（小文字は `jtbricktiles`）に変えました。この記録のこれより前の部分と `records/migration/` は、当時の名前のまま残します。
+- **対処**：5つのリポジトリの名前を `jtBrickTiles`（小文字は `jtbricktiles`）に変えました。この記録のこれより前の部分と `records/migration/`（今は `records/archive/migration/`）は、当時の名前のまま残します。
   - MakeCodeの拡張機能は `pxt-jtbricktiles`、`hi` の返答は `jtBrickTiles-uart 4 V2` の形です。プロトコルバージョンは4のままです。
   - USBでは新しい名前だけを受け付け、古い名前のプログラムには、作り直すよう案内します。Bluetoothではhexを作り直すまで両方の名前を受け付けます。
   - 各PCを移すための `scripts/rename-from-jtscratch.sh` を作りました。
@@ -387,3 +387,9 @@
 - **決めたこと**：`.claude/rules/` は使いません（`sed` などでの変更では読み込まれず、「作業に応じて読む文書」の表で足りるため）。MCPは今は加えません。
 - **確認**：zozug（V2）で、UART版は命令一式と60秒の読み取り（1,592件で失敗0件）に合格しました。GATT版は表示とセンサーまで動き、ボタンを押さないと不合格になることを確かめました。
   gepit（V1）でも、UART版は命令一式と60秒の読み取り（818件で失敗0件）に合格しました。分割したworklogは、リンクの行き先を除いて元の文章と一致しました。
+
+### `records/migration/` を `records/archive/` に移動
+
+- 以後は更新しない記録のため、`records/archive/migration/` に移し、過去の記録の置き場所を1つにしました。文章は変えず、相対リンクだけを直しました。
+- `migrate.sh`（移行のときの古いファイルをscratch-editorに上書きするスクリプト）と、そのテスト2件、READMEの節を削除しました。今実行すると新しいコードを上書きするだけで、
+  使い道がないためです。必要になれば、Gitの履歴（`c4d4afe` まで）から取り出せます。当時のソース、画像、パッチは残しています。

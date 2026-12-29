@@ -118,7 +118,7 @@
 
 ### 引き継ぎ事項のbacklogへの移動
 
-- アーカイブ [s3h_migration_issue.md](../migration/s3h_migration_issue.md) の末尾「移行段階から開発段階への
+- アーカイブ [s3h_migration_issue.md](migration/s3h_migration_issue.md) の末尾「移行段階から開発段階への
   引き継ぎ事項」を、すべて [backlog.md](../backlog.md) へ移しました。分類はアーカイブに合わせ、Bluetoothの節は
   既存のmicro:bitの節とまとめ、重複していた第2段階のブロックは1項目にしました。アーカイブは更新していません。
 
@@ -1743,7 +1743,7 @@
 
 - Windows優先の開発方針により、Windows以外のWi-Fi操作（現在は未対応を通知する。Linux・macOSの調査）を、BLEのLinux対応と同じく
   backlogから外しました。実装する場合は、ユーザーが改めて依頼します。
-- これで、アーカイブ [s3h_migration_issue.md](../migration/s3h_migration_issue.md) の末尾「移行段階から開発段階への引き継ぎ事項」から
+- これで、アーカイブ [s3h_migration_issue.md](migration/s3h_migration_issue.md) の末尾「移行段階から開発段階への引き継ぎ事項」から
   2026-12-09にbacklogへ移した事項は、すべて対応または整理を終えました。backlog冒頭の、引き継ぎ事項についての説明を削り、
   アーカイブの冒頭に、未検証・未実施の事項への対応を終えたことを追記しました（アーカイブは原則として更新しませんが、
   ユーザーの依頼による追記です）。

@@ -33,7 +33,7 @@
 - `.claude/skills/` は、特定の作業の手順（スキル）の配置先です。Claude Codeは作業に応じて自動で読み込みます。ほかのエージェントは、対応する `SKILL.md` を直接読みます。
 - `pages/` は、GitHub Pagesで公開する最初のページです。
 - `.github/workflows/pages.yml` は、GitHub Pagesに配信するワークフローです。「Actions」の画面から手動で実行します。
-- `records/` は開発記録の配置先です。`records/backlog.md` はこれから実施する事項、`records/worklog.md` は対応した事項の記録（直近の約3日分）です。`records/handoff.md` は次のセッションへの引き継ぎで、ある場合だけ置かれます（「セッションの引き継ぎ」）。`records/archive/` は過去の記録の配置先で、書いてある内容は書き換えません。`worklog.md` から移した記録は、月ごとの `worklog-<年>-<月>.md` にあります。`records/migration/` は旧版から現行版への移行段階の記録（アーカイブ）と移行用の素材で、以後は更新しません。
+- `records/` は開発記録の配置先です。`records/backlog.md` はこれから実施する事項、`records/worklog.md` は対応した事項の記録（直近の約3日分）です。`records/handoff.md` は次のセッションへの引き継ぎで、ある場合だけ置かれます（「セッションの引き継ぎ」）。`records/archive/` は過去の記録の配置先で、書いてある内容は書き換えません。`worklog.md` から移した記録は、月ごとの `worklog-<年>-<月>.md` にあります。`records/archive/migration/` は、旧版から現行版への移行段階の記録と、当時のソースや画像です。
 
 内部スクリプトは、外部リポジトリを次の固定パスから参照します。実際のクローン先は `repos/` のリンク先です。
 

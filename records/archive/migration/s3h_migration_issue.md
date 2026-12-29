@@ -5,8 +5,8 @@
 > 未検証・未実施の事項は、末尾の「移行段階から開発段階への引き継ぎ事項」を参照する。
 >
 > **追記（2026年12月24日）:** 末尾の「移行段階から開発段階への引き継ぎ事項」は、開発段階の
-> [backlog.md](../backlog.md) へ移して扱い、すべて対応または整理を終えた。各項目の対処は
-> [worklog.md](../worklog.md) に記録している。この文書の未検証・未実施の事項への対応は、これで終了した。
+> [backlog.md](../../backlog.md) へ移して扱い、すべて対応または整理を終えた。各項目の対処は
+> [worklog.md](../../worklog.md) に記録している。この文書の未検証・未実施の事項への対応は、これで終了した。
 
 初回調査日: 2026年12月1日
 
@@ -21,7 +21,7 @@ s3hの依存関係は古く、すべてを最新版に更新するだけでは�
 各節に追記している。日付やコミットを明記した過去の調査記録は、その時点の状態を示す。
 移行段階で未検証・未実施のまま残った事項は、末尾の「移行段階から開発段階への引き継ぎ事項」にまとめた。
 install、開発サーバー、プロセスの停止など、jtScratchの開発環境に関する改善と検証は
-[AGENTS.md](../../AGENTS.md) の「buildとstartに関する方針・検証記録」を参照する。
+[AGENTS.md](../../../AGENTS.md) の「buildとstartに関する方針・検証記録」を参照する。
 
 ## 旧リリースブランチと現行ブランチの比較
 
@@ -104,7 +104,7 @@ HCI用のoptional依存関係を導入しない構成（`--omit=optional`）で�
 ## 直接依存関係
 
 旧指定とnpm最新版は2026年12月1日の調査時点の値を示す。最新の指定は
-[package.json](../../repos/s3h/package.json) を参照する。未対応項目は最新版への更新を
+[package.json](../../../repos/s3h/package.json) を参照する。未対応項目は最新版への更新を
 決定したわけではなく、OS・Node.js・Electron・APIの互換性検証が必要。
 
 | モジュール | 旧指定 | npm最新版（調査時） | 対応状況 | 更新方針・注意点 |
@@ -122,7 +122,7 @@ HCI用のoptional依存関係を導入しない構成（`--omit=optional`）で�
 | [sync-exec](https://registry.npmjs.org/sync-exec/latest) | ^0.6.2 | 0.6.2 | 置換済み・互換性一部未検証 | `jtShell.js` の同期実行を標準 `child_process.spawnSync` に置き換え、直接依存から削除。呼び出し側と模擬テストを更新したが、旧APIとの完全な互換性は未検証。 |
 | [electron-packager](https://registry.npmjs.org/electron-packager/latest) | ^15.1.0 | 17.1.2 | 対応済み | Scratch Desktopと同じelectron-builder 26.18.0に移行。ASARを使用せず従来のフォルダー形式で生成する。 |
 
-[package-lock.json](../../repos/s3h/package-lock.json) はElectronとパッケージャーの更新時に
+[package-lock.json](../../../repos/s3h/package-lock.json) はElectronとパッケージャーの更新時に
 再生成し、`lockfileVersion: 3` になった。
 
 ARP検索では英語とは限らない `type` を使用しない。2.1.0の `toIP` は同じMACに
@@ -294,7 +294,7 @@ nobleには手を加えず、nobleが異常終了してもs3h本体が終了し�
   起動する専用プロセスへ分離する。nobleと `jtDevMicrobit` を読み込むのはこのプロセスだけとし、
   メインプロセスとは `postMessage` で接続・read・write・通知・切断を要求する。
   GATTのデータはプロセス間を16進文字列で受け渡す。
-- 現行の [startup.js](../../repos/s3h/src/startup.js) はmicro:bitを読み込んでいないため、
+- 現行の [startup.js](../../../repos/s3h/src/startup.js) はmicro:bitを読み込んでいないため、
   s3hへの組み込み時に最初からこの構成で実装する。
 - 試作として、専用プロセスの `ble-host.cjs` と、メインプロセス側の `supervisor.cjs` を作成した。
   メインプロセス側は要求ごとのタイムアウト、専用プロセス終了時の処理中の要求の一括失敗、
@@ -322,24 +322,24 @@ nobleには手を加えず、nobleが異常終了してもs3h本体が終了し�
 #### s3h本体への組み込み（2026-12-08）
 
 隔離環境での検証結果をs3h本体へ反映し、ソース実行と配布フォルダーの両方で実機を確認した。
-デバイス制御をs3hが集中的に担う [readme_jtDevice.md](../../repos/s3h/src/jtDevice/readme_jtDevice.md)
+デバイス制御をs3hが集中的に担う [readme_jtDevice.md](../../../repos/s3h/src/jtDevice/readme_jtDevice.md)
 の構想は未実装のため、今回はBLEの中継に限定し、値の意味の解釈はScratch側で行う分担とした。
 この分担は暫定で、将来s3h側へ移せるよう、BLEホストには値の解釈を含めていない。
 
-- [jtDevBLE.js](../../repos/s3h/src/jtDevice/jtDevBLE.js) を白紙から書き直し、
+- [jtDevBLE.js](../../../repos/s3h/src/jtDevice/jtDevBLE.js) を白紙から書き直し、
   `utilityProcess` で動くBLEホストとした。nobleを読み込むのはこのプロセスだけで、
   同時に接続するmicro:bitは1台とする。接続時はサービス探索の完了を待ち、
   notify・indicateに対応するcharacteristicをすべて購読してから成功を返す。
   スキャンと接続は同時に実行しない。
-- メインプロセス側の監視役として [jtDevBLEHost.js](../../repos/s3h/src/jtDevice/jtDevBLEHost.js)
+- メインプロセス側の監視役として [jtDevBLEHost.js](../../../repos/s3h/src/jtDevice/jtDevBLEHost.js)
   を追加した。最初のmicro:bit要求でBLEホストを起動し、要求ごとのタイムアウト、
   BLEホスト終了時の処理中要求の一括失敗と切断通知、1・2・5・10秒の間隔での再起動を担う。
   BLEホストの標準出力・標準エラーはパイプで受け取り、`[BLE]` を付けてログに出す
   （`stdio: 'inherit'` では `jtScratch start s3h` のターミナルに表示されなかった）。
-- [jtDevMicrobit.js](../../repos/s3h/src/jtDevice/jtDevMicrobit.js) は隔離環境で検証した版に
+- [jtDevMicrobit.js](../../../repos/s3h/src/jtDevice/jtDevMicrobit.js) は隔離環境で検証した版に
   置き換え、探索完了の判定、`subscribe()` の分離、通知・切断のコールバックを追加し、
   HTTPサーバーとテストの自動実行を削除した。
-- [jtWebSockRepeater.js](../../repos/s3h/src/jtWebSockRepeater.js) に `microbit` ターゲットを追加した。
+- [jtWebSockRepeater.js](../../../repos/s3h/src/jtWebSockRepeater.js) に `microbit` ターゲットを追加した。
   Telloのシーケンサーを通さずに即時処理する。命令は `scan [秒]`、`connect <広告名>`、
   `disconnect`、`status`、`read <characteristic>`、`write <characteristic> <16進>`、
   `notified <characteristic>`（最後に届いた通知の16進、未受信なら空文字列）で、
@@ -373,13 +373,13 @@ nobleには手を加えず、nobleが異常終了してもs3h本体が終了し�
 - 接続時に購読する `magnetometerData`・`magnetometerBearing` は通知の頻度が高く、
   接続中はBLEホストからメインプロセスへメッセージが流れ続ける。Scratch拡張の実装後も
   購読対象の絞り込みや通知の間引きは行っておらず、引き続き検討課題とする。
-- [jtDevREST.js](../../repos/s3h/src/jtDevice/jtDevREST.js) は使われなくなったが、
+- [jtDevREST.js](../../../repos/s3h/src/jtDevice/jtDevREST.js) は使われなくなったが、
   jtDeviceの構想が未実装のため変更していない。
 
 #### Scratch拡張jtV2micro:bitの実装（2026-12-08〜09）
 
 scratch-editorの
-[jtV2micro:bit](../../repos/scratch-editor/packages/scratch-vm/src/extensions/scratch3_jtv2microbit/index.js)
+[jtV2micro:bit](../../../repos/scratch-editor/packages/scratch-vm/src/extensions/scratch3_jtv2microbit/index.js)
 にあったMesh関連のブロックを、s3hの `microbit` ターゲットを使うmicro:bitのブロックに置き換えた。
 s3hは16進文字列を中継し、拡張が値を解釈する暫定の分担に従う。ブロックの表示文はjtTelloと同様に
 日本語で直接記述した。
@@ -419,7 +419,7 @@ s3hは16進文字列を中継し、拡張が値を解釈する暫定の分担に
 - 確認中に、`jtScratch start s3h` をCtrl+Cで止めてもs3hがタスクトレイに残る問題が見つかった。
   Ctrl+Cで監視用のPowerShellが先に終了すると、停止処理は起動ごとのトークンを持つプロセスを
   見つけられず、Ctrl+Cを受け取らないElectronが残っていた。Electronの起動引数にもトークンを付け、
-  [windows-stop.ps1](../../scripts/windows-stop.ps1) がトークン付きのElectronも停止するよう修正し、
+  [windows-stop.ps1](../../../scripts/windows-stop.ps1) がトークン付きのElectronも停止するよう修正し、
   実環境でCtrl+C後にs3hのプロセスが残らないことを確認した。
 - テストは、VMのjtV2micro:bitのユニットテスト（模擬helper）と統合テスト、
   s3hのJavaScriptテスト103件、jtScratchの回帰テスト48件が成功した。
@@ -437,7 +437,7 @@ s3hは16進文字列を中継し、拡張が値を解釈する暫定の分担に
 
 #### 現状と残る課題
 
-- [startup.js](../../repos/s3h/src/startup.js) は `jtWebSockRepeater` と、BLEホストの監視役を生成する。
+- [startup.js](../../../repos/s3h/src/startup.js) は `jtWebSockRepeater` と、BLEホストの監視役を生成する。
   mBlock向け分岐の `mblock_mod` は `false` のままで、旧BLE/RESTは復旧していない。
 - jtV2micro:bitの第1段階のブロックは、`jtScratch start`（ブラウザ）と配布版（Desktop）の両方で、
   V1・V2の実機で確認した（2026-12-09）。加速度、温度、端子などの第2段階のブロックは、
@@ -520,7 +520,7 @@ Electron互換性を保証しない。[Electronの説明](https://www.electronjs
 
 ### WebSocket
 
-[jtWebSockRepeater.js](../../repos/s3h/src/jtWebSockRepeater.js) は `ws` 8のテキストをUTF-8で文字列に変換する。バイナリはログを出して無視し、サーバー終了時は既存接続も切断する。Windowsの実s3hで要求・応答、バイナリ無視と接続中の終了を確認した。Mesh通知は模擬接続で検証し、ユーザーがjtMeshの動作を確認した。Tello実機の接続・コマンド応答・電源再投入後の再接続も確認した。
+[jtWebSockRepeater.js](../../../repos/s3h/src/jtWebSockRepeater.js) は `ws` 8のテキストをUTF-8で文字列に変換する。バイナリはログを出して無視し、サーバー終了時は既存接続も切断する。Windowsの実s3hで要求・応答、バイナリ無視と接続中の終了を確認した。Mesh通知は模擬接続で検証し、ユーザーがjtMeshの動作を確認した。Tello実機の接続・コマンド応答・電源再投入後の再接続も確認した。
 
 複数のeditor接続のうち1本が閉じると共有の接続状態が無効になり、
 残る接続からの要求までキューで停止する不具合を修正した。現在は残存するOPEN接続で
@@ -531,8 +531,8 @@ Electron互換性を保証しない。[Electronの説明](https://www.electronjs
 
 ### Scratch VMとs3hの通信
 
-調査日: 2026年12月2日。[helper.js](../../repos/scratch-editor/packages/scratch-vm/src/io/helper.js) と
-[jtWebSockRepeater.js](../../repos/s3h/src/jtWebSockRepeater.js) を照合した。s3hは上記の `1607130`、
+調査日: 2026年12月2日。[helper.js](../../../repos/scratch-editor/packages/scratch-vm/src/io/helper.js) と
+[jtWebSockRepeater.js](../../../repos/s3h/src/jtWebSockRepeater.js) を照合した。s3hは上記の `1607130`、
 helperはscratch-editorの `d903cd9ec` 時点。以下の表は調査当時の実装と検討案であり、
 現在の実装とは異なる箇所がある。
 
@@ -605,7 +605,7 @@ Windowsでeditorとs3hを接続し、jtMeshのホスト開始・終了を確認�
 
 ### Wi-FiとWindowsの文字コード
 
-[jtWiFi.js](../../repos/s3h/src/jtWiFi.js) から `wifi-control` の利用を削除し、`node_modules` を手修正させる旧説明も撤去した。文字化けを防ぐ責務は [jtShell.js](../../repos/s3h/src/jtShell.js) が担い、文字コード対応の方針を決める際は事前にユーザーに確認する。ARPとpingの手修正は不要としたが、生出力の制約は上記を参照。
+[jtWiFi.js](../../../repos/s3h/src/jtWiFi.js) から `wifi-control` の利用を削除し、`node_modules` を手修正させる旧説明も撤去した。文字化けを防ぐ責務は [jtShell.js](../../../repos/s3h/src/jtShell.js) が担い、文字コード対応の方針を決める際は事前にユーザーに確認する。ARPとpingの手修正は不要としたが、生出力の制約は上記を参照。
 
 #### wifi-controlからWindows向け実装への移行
 
@@ -614,7 +614,7 @@ Windowsでeditorとs3hを接続し、jtMeshのホスト開始・終了を確認�
 
 - Windowsでは `wifi-control` と `WlanScan.exe` の使用をやめ、
   [WiFiManager](https://github.com/calanchenlins/WiFiManager) と `netsh` を
-  [jtShell.js](../../repos/s3h/src/jtShell.js) から呼び出す。
+  [jtShell.js](../../../repos/s3h/src/jtShell.js) から呼び出す。
 - Windows以外ではWi-Fiに関するすべての操作を失敗させ、未対応であることを通知する。
   `wifi-control` や各OSのコマンドへフォールバックしない。
 - `wifi-control` と `sync-exec` は直接依存から削除済み。
@@ -694,15 +694,15 @@ WiFiアダプタ搭載のWindows実機（日本語環境、ACP=932）で検証�
   netshは英語出力・WiFiManagerはUTF-8になり、PowerShell都度起動（約4倍のオーバーヘッド）と
   同等の効果を約140〜220ms/回で得られるため、cmd方式を採用した。
   netshの英語化は公式保証のない挙動のため、パースは最小限の項目に限定する。
-- [jtShell.js](../../repos/s3h/src/jtShell.js) v3: Windowsコマンドの前に
+- [jtShell.js](../../../repos/s3h/src/jtShell.js) v3: Windowsコマンドの前に
   `chcp <codepage>>nul` を実行する。`windowsHide` は独立したコンソールを保証しないため、
   親コンソールへの影響は未検証。`sync-exec` を `spawnSync` に置き換え、
   `execSync()` の出力処理を変更し、`spawn()` のデコード対応と `execPromise()` を
   追加した。`decodePage` オプションは維持した。`spawn()` の分割文字や引数の扱い、
   従来の戻り値との互換性は未検証。
 - 同じWindows環境の `ipconfig /all` は `chcp 65001` 後もCP932で出力されたため、
-  [jtNetUtil.js](../../repos/s3h/src/jtNetUtil.js) の `decodePage: 932` は維持した。
-- [jtWiFi.js](../../repos/s3h/src/jtWiFi.js) v2: スキャンはWiFiManagerの `scan --mode bssid`、
+  [jtNetUtil.js](../../../repos/s3h/src/jtNetUtil.js) の `decodePage: 932` は維持した。
+- [jtWiFi.js](../../../repos/s3h/src/jtWiFi.js) v2: スキャンはWiFiManagerの `scan --mode bssid`、
   接続・切断・プロファイル操作はnetshを使用する。現在接続中のSSIDはWiFiManagerでは
   取得できないため、`netsh wlan show interfaces` の英語出力から `State` と `SSID` のみを
   パースして補完する。未保存SSIDへの接続はWLANプロファイルXML（open・WPA2PSK）を生成して
@@ -728,7 +728,7 @@ WiFiアダプタ搭載のWindows実機（日本語環境、ACP=932）で検証�
 LinuxでNetworkManagerのネットワーク全体の無効化・有効化、macOSでWi-Fi電源の
 オフ・オンを行う。移行時にどの範囲のリセットを維持するか、再接続や他の通信への
 影響を確認する。また `wifi-control` は `sync-exec` にも依存していたが、
-[jtShell.js](../../repos/s3h/src/jtShell.js) の直接利用も `spawnSync` への置き換えで解消した。
+[jtShell.js](../../../repos/s3h/src/jtShell.js) の直接利用も `spawnSync` への置き換えで解消した。
 
 ##### Windows
 
@@ -740,7 +740,7 @@ LinuxでNetworkManagerのネットワーク全体の無効化・有効化、macO
 | 切断 | `netsh wlan disconnect interface=<インターフェース>`。接続・切断要求後も、対象の状態を再取得して成否を確認する。 |
 | 復帰 | 初期状態のインターフェースとプロファイルを特定し、保存済みプロファイルを指定して再接続する方法を検討する。パスワードの読み出しが不要かも確認する。 |
 
-調査当時の [s3h README](../../repos/s3h/README.md) にも `WlanScan.exe` はWindowsのAP一覧の
+調査当時の [s3h README](../../../repos/s3h/README.md) にも `WlanScan.exe` はWindowsのAP一覧の
 自動更新用と記載されている。Microsoftの資料によると、Windowsの自動スキャンは通常60秒ごとで、
 接続中などは行われない場合もあるため、一覧の参照だけでは直前に起動したAPを発見できるとは限らない。
 同資料ではスキャン中に通信の遅延が増える可能性も記載されている。
@@ -814,8 +814,8 @@ NetworkManagerを使う環境では
 
 ### ビルドと起動
 
-[build.command](../../repos/s3h/scripts/build.command) は既存のWindows版Desktop配布物を読み取り、
-jtS3Hの配布物にコピーする。[startup.js](../../repos/s3h/src/startup.js) はScratch Desktopの
+[build.command](../../../repos/s3h/scripts/build.command) は既存のWindows版Desktop配布物を読み取り、
+jtS3Hの配布物にコピーする。[startup.js](../../../repos/s3h/src/startup.js) はScratch Desktopの
 実行ファイルの場所を決め打ちしている。2026年12月9日に、`jtScratch build dist` の配布物で、
 `jtS3H.exe` からDesktopが起動すること、jtV2micro:bitでV1・V2の実機を操作できること、
 Desktopを閉じるとjtS3Hも終了しプロセスが残らないことを確認した。
@@ -883,7 +883,7 @@ scratch-guiをscratch-desktopに `npm link` していた。現在は構成が異
   Junctionとして確認できた。従ってVMをGUIへ別途 `npm link` する前に、workspaceの依存関係が
   正しく準備されているか確認する。
 - GUIのWebpackはVMを依存として読み込み、GUIの配布用ビルドを作る。また、GUIの
-  [webpack.config.js](../../repos/scratch-editor/packages/scratch-gui/webpack.config.js) は
+  [webpack.config.js](../../../repos/scratch-editor/packages/scratch-gui/webpack.config.js) は
   VM・storageのworkerや各種静的ファイルも取り込む。そのためGUIのソースだけをDesktopに
   リンクしても十分ではなく、対応する成果物の準備とGUIの再ビルドが必要。
 - scratch-desktopは `@scratch/scratch-gui` の配布用エントリー `dist/scratch-gui.js` を使い、
@@ -892,7 +892,7 @@ scratch-guiをscratch-desktopに `npm link` していた。現在は構成が異
   `jtScratch build` のメディア取得より先に行う。
 - 現在Desktopの `package.json` はGUI `13.7.4-svg` を指定し、実際にもDesktopの
   `node_modules` に同バージョンの別ディレクトリがある。scratch-editorのGUIは `15.4.0`。
-  [scripts/build](../../scripts/build) はDesktopのclean・fetch・compile・packageのみ実行し、
+  [scripts/build](../../../scripts/build) はDesktopのclean・fetch・compile・packageのみ実行し、
   scratch-editorのビルドやリンクは行わない。現状の `jtScratch start` も同様に
   Desktopの依存先を使うため、editorの修正が自動的に反映されるわけではない。
 
@@ -984,7 +984,7 @@ production設定のWindows向けビルドは成功し、パッケージ内のmai
 
 ### テスト
 
-[package.json](../../repos/s3h/package.json) の `npm test` は未実装だが、個別の模擬テストと
+[package.json](../../../repos/s3h/package.json) の `npm test` は未実装だが、個別の模擬テストと
 Windowsでの起動・WebSocket・Wi-Fi操作を検証した。2026年12月7日の修正後は、
 s3hのWebSocket・Wi-Fi・ping・jtShell関連50テストと、Scratch VMのhelper・Tello関連
 68 assertionsが成功した。ブラウザ自動起動の撤去ではjtScratchの回帰テスト48件と
@@ -1024,7 +1024,7 @@ VMの統合テストはs3hを停止した状態で実行する。
 - No Pairing Requiredでは近くの第三者も接続できるため、授業などで使う際の運用上の注意（同上）
 - BLEのLinux対応（同上）
 - 旧mBlock/RESTクライアント向けBLE/RESTの復旧。`mblock_mod` は `false` のままで、
-  [jtDevREST.js](../../repos/s3h/src/jtDevice/jtDevREST.js) は使われていない（「s3h本体への組み込み」「現状と残る課題」）
+  [jtDevREST.js](../../../repos/s3h/src/jtDevice/jtDevREST.js) は使われていない（「s3h本体への組み込み」「現状と残る課題」）
 - 値の解釈をScratch側からs3h側へ移すかの検討（readme_jtDevice.mdの構想。「s3h本体への組み込み」「現状と残る課題」）
 - s3hからScratchへの通知（push）。現在は拡張がポーリングしており、100msより短いボタンの押下を
   取りこぼす場合がある（「Scratch拡張jtV2micro:bitの実装」「現状と残る課題」）
@@ -1047,7 +1047,7 @@ VMの統合テストはs3hを停止した状態で実行する。
 - 「共通の検証事項」のうち、空白・区切り文字を含むSSID、同じSSIDの複数BSSID、複数アダプター、
   未接続、権限拒否、接続失敗やタイムアウトなどの確認
 - Windows以外のWi-Fi操作（現在は未対応を通知する。Linux・macOSの調査は将来の検討用）
-- [jtShell.js](../../repos/s3h/src/jtShell.js) の親コンソールへの影響、`spawn()` の分割文字や引数の扱い、
+- [jtShell.js](../../../repos/s3h/src/jtShell.js) の親コンソールへの影響、`spawn()` の分割文字や引数の扱い、
   `sync-exec` から `spawnSync` への置き換えによる従来の戻り値との互換性（「実装と検証の記録」「直接依存関係」）
 - `arp-lookup` の `type` 欄が日本語Windowsで文字化けする件（現在の検索には影響しないが、
   将来 `type` を参照する場合は文字コード対応が必要。「直接依存関係」）

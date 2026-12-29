@@ -353,20 +353,6 @@ the browser hides the response and the block returns an empty string. A browser
 extension that bypasses CORS hides this requirement, so turn it off when
 checking a server.
 
-## Migration assets
-
-`bash records/migration/migrate.sh` copies the files in `records/migration/` into
-`repos/scratch-editor`, creating directories and overwriting matching files
-in that checkout. It resolves paths relative to `records/migration/` regardless of the
-current directory and requires the scratch-editor repository to exist first.
-
-`records/migration/` is an archive of the migration from the old s3h and
-Scratch to the current versions and is no longer updated. Its assets are
-snapshots taken at migration time, and the current scratch-editor has changed
-since then (for example, jtV2micro:bit and the IO helper). Do not run
-`migrate.sh` on the current scratch-editor: it would overwrite the newer files
-with the old ones.
-
 ## Memory requirements
 
 The build and start processes can be slow on machines with limited memory. As
