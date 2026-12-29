@@ -19,7 +19,6 @@
 
 ## ビルド・配布・依存関係
 
-- **GATT版のhexを作り直す**：今のhexは、プログラムの名前が `jtscratch-gatt` のまま。`jtBrickTiles build microbit gatt` で作り直し、V1とV2の実機で確かめてからコミットする
 - **`build microbit`・`flash` を汎用にする**（ユーザーの希望。時期は未定）：MakeCodeの任意のプロジェクトのフォルダーやhexを指定できるようにする
 
 

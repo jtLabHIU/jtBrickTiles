@@ -29,10 +29,11 @@
 - `repos/` は、クローン先の場所にかかわらず内部スクリプトが同じパスで外部リポジトリを参照できるようにするシンボリックリンクです。リポジトリ本体はこのディレクトリにコミットしません。
 - `logs/` はインストールおよびビルドのログ配置先です。
 - `docs/` は、作業に応じて読む仕様と注意の配置先です（「作業に応じて読む文書」）。
-- `tests/` は回帰テストの配置先です。`tests/device/` は、実機で確かめるためのsb3と、それを作るスクリプトの配置先です。
+- `tests/` は回帰テストの配置先です。`tests/device/` は、実機で確かめるためのsb3とスクリプトの配置先です。
+- `.claude/skills/` は、特定の作業の手順（スキル）の配置先です。Claude Codeは作業に応じて自動で読み込みます。ほかのエージェントは、対応する `SKILL.md` を直接読みます。
 - `pages/` は、GitHub Pagesで公開する最初のページです。
 - `.github/workflows/pages.yml` は、GitHub Pagesに配信するワークフローです。「Actions」の画面から手動で実行します。
-- `records/` は開発記録の配置先です。`records/backlog.md` はこれから実施する事項、`records/worklog.md` は対応した事項の記録です。`records/handoff.md` は次のセッションへの引き継ぎで、ある場合だけ置かれます（「セッションの引き継ぎ」）。`records/archive/` は、以後は更新しない過去の記録の配置先です。`records/migration/` は旧版から現行版への移行段階の記録（アーカイブ）と移行用の素材で、以後は更新しません。
+- `records/` は開発記録の配置先です。`records/backlog.md` はこれから実施する事項、`records/worklog.md` は対応した事項の記録（直近の約3日分）です。`records/handoff.md` は次のセッションへの引き継ぎで、ある場合だけ置かれます（「セッションの引き継ぎ」）。`records/archive/` は過去の記録の配置先で、書いてある内容は書き換えません。`worklog.md` から移した記録は、月ごとの `worklog-<年>-<月>.md` にあります。`records/migration/` は旧版から現行版への移行段階の記録（アーカイブ）と移行用の素材で、以後は更新しません。
 
 内部スクリプトは、外部リポジトリを次の固定パスから参照します。実際のクローン先は `repos/` のリンク先です。
 
@@ -62,7 +63,7 @@ Windows側での実行を優先し、Ubuntu側での実行方法や依存関係�
 3. 不要な変更、生成物、各リポジトリの既存の未コミットの変更を上書きしない。
 4. 作業前後で `git status --short` を確認する。
 5. `records/handoff.md` があれば、最初に「セッションの引き継ぎ」の手順で引き継ぐ。
-6. 作業前に `records/backlog.md` と `records/worklog.md` を読み、これから実施する事項と最近の対処を把握する。作業後は、対応した事項をworklog.mdに記録してbacklog.mdから外し、新たに見つかった未検証・未実装の事項をbacklog.mdに加える。
+6. 作業前に `records/backlog.md` と `records/worklog.md` を読み、これから実施する事項と最近の対処を把握する。過去に触った部分を変えるときは、`records/archive/` をキーワードで検索し、当たった項目だけを読む。作業後は、対応した事項をworklog.mdに短く記録してbacklog.mdから外し、新たに見つかった未検証・未実装の事項をbacklog.mdに加える。
 
 各リポジトリの責務は次のとおりです。
 
@@ -92,35 +93,14 @@ Windows側での実行を優先し、Ubuntu側での実行方法や依存関係�
 | scratch-editorの変更・テスト・コミット | [docs/scratch-editor.md](docs/scratch-editor.md) |
 | s3hの変更・テスト・コミット | [repos/s3h/AGENTS.md](repos/s3h/AGENTS.md) |
 | pxt-jtbricktilesの変更・テスト・コミット | [repos/pxt-jtbricktiles/AGENTS.md](repos/pxt-jtbricktiles/AGENTS.md) |
+| micro:bitの実機での確認・計測 | [microbit-device-check](.claude/skills/microbit-device-check/SKILL.md) |
 
 `build`・`start` の過去の検証の経緯は [records/archive/build-start-verification.md](records/archive/build-start-verification.md) にあります。
 
 ## セッションの引き継ぎ
 
-次のセッションへの引き継ぎは `records/handoff.md` に書きます。次のセッションは、別のマシンで始まる場合があります。
-
-引き継ぎを残すとき（ユーザーがセッションを切り替えるとき）：
-
-1. `records/handoff.md` に、日付、次に行うこと、未完了の作業と未コミット・未pushの変更、機材や環境の状態を書く。
-   `records/backlog.md`・`records/worklog.md`・READMEに書くべきことは先にそちらへ書き、ここには重ねて書かない。
-2. 続けて守る約束や注意は、`records/handoff.md` ではなくAGENTS.md群に書く（ユーザーに確認してから）。
-3. 前の引き継ぎで受け取った機材や環境の状態は、今も当てはまるものを今の状態に直して書く。
-4. そのマシンにしかないもの（一時フォルダーのスクリプトなど）は、そのことが分かるように書く。
-   ユーザー名やPC名などの個人情報は書かない。
-5. 別のマシンでも読めるように、ユーザーに確認してからコミットし、pushする。文書だけの変更でも、引き継ぎはコミットする。
-
-引き継ぎを受けるとき（セッションの開始時に `records/handoff.md` がある場合）：
-
-1. ユーザーの最初の依頼に取りかかる前に全文を読み、引き継いだ内容と次に行うことをユーザーに短く伝える。
-   ユーザーの依頼が引き継ぎと異なる場合は、依頼を優先する。
-2. 日付と `git log` を見比べ、すでに済んだ内容でないかを確かめる。
-3. 内容を次のように振り分け、振り分けた結果と、どこにも移さない項目をユーザーに伝える。
-   - これから実施する事項：`records/backlog.md`
-   - 続けて守る約束や注意：AGENTS.md群（ユーザーに確認してから）
-   - 機材や環境の状態：どこにも移さない。セッションの間は会話の中で把握し、次の引き継ぎに今の状態を書く
-4. `records/handoff.md` を削除する（空のファイルとしては残さない。ファイルがあることが、引き継ぎがある印になる）。削除は次のコミットに含め、それまでに別のマシンへ移る場合はコミットとpushを確認する。削除した引き継ぎは、Gitの履歴で確かめられる。
-
-別のマシンで始めるときは、ユーザーが先に `jtBrickTiles repos pull` を実行します。
+次のセッションへの引き継ぎは `records/handoff.md` に書きます。引き継ぎを残すときと、セッションの開始時に `records/handoff.md` があるときは、
+[session-handoff](.claude/skills/session-handoff/SKILL.md) の全文を読み、その手順に従います。
 
 ## エージェントが作業するときの注意
 
