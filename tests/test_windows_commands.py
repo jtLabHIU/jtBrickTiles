@@ -85,10 +85,21 @@ class WindowsCommandsTests(unittest.TestCase):
             WINDOWS_REPO=r"C:\repository target\scratch-desktop",
             CALLS=str(self.root / "calls"), PATHS=str(self.root / "paths"),
             FAIL_ACTION="", FAIL_PATH="",
+            # The versions that Windows reports: the one of nvm-windows, and the first one on PATH.
+            NODE_VERSIONS="selected v20 C:\\nvm\\node.exe\r\npath v20 C:\\nvm\\node.exe\r\n",
+            NODE_CHECKS=str(self.root / "node-checks"),
         )
+        self.mock("node", 'echo "${WSL_NODE_VERSION-v20}"')
 
     def mock(self, name, body):
         path = self.commands / name
+        if name == "powershell.exe":
+            # Answer the check of the Node.js version separately, so that each test sees only its own calls.
+            body = (
+                'case "$*" in *"-Action node-versions")\n'
+                'echo check >> "$NODE_CHECKS"; printf "%s" "$NODE_VERSIONS"; exit "${NODE_CHECK_RESULT:-0}" ;;\n'
+                'esac\n' + body
+            )
         path.write_text(f"#!/usr/bin/env bash\n{body}\n")
         path.chmod(0o755)
 
@@ -423,8 +434,8 @@ class WindowsCommandsTests(unittest.TestCase):
         self.environment["FAIL_PATH"] = ""
         self.environment["WINDOWS_REPO"] = r"\\wsl.localhost\Ubuntu\repository"
         result = self.run_command("build", "desktop")
-        self.assertIn("requires a repository on a Windows drive", result.stdout)
-        self.assertEqual((self.root / "calls").read_text().splitlines(), ["editor-build --rebuild --link"])
+        self.assertIn("requires a repository on a Windows drive", result.stderr)
+        self.assertFalse((self.root / "calls").exists())
 
     def prepare_dist(self):
         """Create the micro:bit programs and the Desktop build that are put into the jtS3H package."""
@@ -1318,6 +1329,122 @@ finally { Remove-Item -LiteralPath $base -Recurse -Force }
         self.environment["ETROBO_ADDON_JTBRICKTILES_PREPARING"] = "preparing"
         result = self.run_command("build", "desktop", "--refresh")
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_other_node_versions_stop_before_anything_starts(self):
+        windows_commands = (("build",), ("build", "desktop"), ("build", "dist"), ("build", "s3h"),
+                            ("start",), ("start", "desktop"), ("start", "s3h"))
+        same = "selected v20 C:\\nvm\\node.exe\n"
+
+        def assert_stops(commands, *messages):
+            for command in commands:
+                with self.subTest(command=command, messages=messages):
+                    result = self.run_command(*command)
+                    self.assertNotEqual(result.returncode, 0)
+                    for message in messages:
+                        self.assertIn(message, result.stderr)
+                    # No lock, log, build, or stopped process.
+                    self.assertFalse((self.root / "calls").exists())
+                    self.assertEqual([path.name for path in (self.addon / "logs").iterdir()], ["node-update.state"])
+
+        activate = "Run 'jtBrickTiles activate'"
+        self.environment["NODE_VERSIONS"] = "selected v22.1.0 C:\\nvm\\node.exe\npath v22.1.0 C:\\nvm\\node.exe\n"
+        assert_stops(windows_commands, "Windows uses Node.js 22.1.0, but 20 is required", activate)
+        self.environment["NODE_VERSIONS"] = same + "path v18.2.0 C:\\Program Files\\nodejs\\node.exe\n"
+        assert_stops((("build", "s3h"), ("start",)), "Another Node.js (18.2.0) comes first",
+                     "C:\\Program Files\\nodejs\\node.exe")
+        # A failed check is not reported as another version, even after a partial answer.
+        for answer, status in (("", "1"), ("", "0"), (same, "1"), (same, "0")):
+            self.environment.update(NODE_VERSIONS=answer, NODE_CHECK_RESULT=status)
+            assert_stops((("build", "s3h"),), "Could not check which Node.js version Windows uses")
+        # The hex files are built with Node.js of WSL.
+        self.environment["WSL_NODE_VERSION"] = "v22.22.1"
+        assert_stops((("build", "microbit"),), "WSL uses Node.js 22.22.1", "but 20 is required", activate)
+        self.environment["WSL_NODE_VERSION"] = ""
+        assert_stops((("build", "microbit"),), "Could not check the version of")
+        # Without a required version, nothing can be compared.
+        (self.root / "node-checks").unlink()
+        for content in ("\r\n", None):
+            (self.editor / ".nvmrc").unlink() if content is None else (self.editor / ".nvmrc").write_text(content)
+            assert_stops((("build", "s3h"), ("start", "s3h"), ("build", "microbit")),
+                         "required Node.js version could not be read", "Run 'jtBrickTiles install'")
+        self.assertFalse((self.root / "node-checks").exists())
+
+    def test_node_version_check_ignores_notation_and_the_installer(self):
+        # Neither a leading "v" nor Windows line endings make a version different.
+        for required in ("20\n", "v20\n", "20\r\n", "v20\r\n", "20"):
+            with self.subTest(required=required):
+                (self.editor / ".nvmrc").write_bytes(required.encode())
+                for command in (("build", "s3h"), ("build", "microbit")):
+                    result = self.run_command(*command)
+                    self.assertNotIn("is required", result.stderr)
+                    self.assertNotIn("could not be read", result.stderr)
+                self.assertIn("pxt-jtbricktiles is missing", result.stderr)
+        (self.editor / ".nvmrc").write_text("20\n")
+        (self.root / "node-checks").unlink()
+        self.environment.update(ETROBO_ADDON_JTBRICKTILES_PREPARING="preparing", NODE_CHECK_RESULT="1")
+        result = self.run_command("build", "desktop", "--refresh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.root / "node-checks").exists())
+
+    @unittest.skipUnless(
+        shutil.which("powershell.exe") and shutil.which("wslpath"),
+        "Windows PowerShell and wslpath are required",
+    )
+    def test_windows_node_versions_are_read_from_nvm_and_path(self):
+        windows_temp = subprocess.check_output(
+            ["powershell.exe", "-NoProfile", "-Command", "[Console]::Write($env:TEMP)"], text=True,
+        )
+        temporary_parent = subprocess.check_output(["wslpath", "-u", windows_temp], text=True).strip()
+        with tempfile.TemporaryDirectory(prefix="jtBrickTiles node ", dir=temporary_parent) as temporary:
+            root = Path(temporary)
+            (root / "scripts").mkdir()
+            (root / "repos/scratch-editor").mkdir(parents=True)
+            (root / "repos/scratch-editor/.nvmrc").write_bytes(b"20.1.0\r\n")
+            for name in ("windows-npm.ps1", "windows-npm.sh", "node-update-state.sh"):
+                shutil.copyfile(ROOT / "scripts" / name, root / "scripts" / name)
+            # Each folder has a node.exe that prints the version written next to it.
+            for name in ("nvm", "other"):
+                (root / name).mkdir()
+            source = (
+                "using System; using System.IO; class Node { static int Main() { "
+                "string version = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, \"version\")); "
+                "Console.WriteLine(version); return version == \"\" ? 3 : 0; } }"
+            )
+            windows_root = subprocess.check_output(["wslpath", "-w", str(root)], text=True).strip()
+            subprocess.run(
+                ["powershell.exe", "-NoProfile", "-Command",
+                 f"Add-Type -TypeDefinition '{source}' -OutputType ConsoleApplication "
+                 f"-OutputAssembly '{windows_root}\\nvm\\node.exe'"],
+                check=True, timeout=60,
+            )
+            shutil.copyfile(root / "nvm/node.exe", root / "other/node.exe")
+            (root / "scripts/windows-environment.ps1").write_text(
+                "function Update-EnvironmentFromRegistry {\n"
+                "$root = Split-Path -Parent $PSScriptRoot\n"
+                "$env:NVM_SYMLINK = Join-Path $root 'nvm'\n"
+                "$env:Path = (Join-Path $root 'other') + ';' + $env:NVM_SYMLINK + ';' + $env:Path }\n"
+            )
+            for nvm, other, message in (
+                ("v20.1.0", "v20.1.0", None),
+                ("v22.3.0", "v20.1.0", "Windows uses Node.js 22.3.0, but 20.1.0 is required"),
+                ("v20.1.0", "v18.2.0", "Another Node.js (18.2.0) comes first"),
+                ("v20.1.0", "", "Could not check which Node.js version Windows uses"),
+            ):
+                with self.subTest(nvm=nvm, other=other):
+                    (root / "nvm/version").write_text(nvm)
+                    (root / "other/version").write_text(other)
+                    result = subprocess.run(
+                        ["bash", "-c", 'addon_dir="$1"; . "$1/scripts/windows-npm.sh"; '
+                         '. "$1/scripts/node-update-state.sh"; require_windows_node_version', "bash", str(root)],
+                        capture_output=True, text=True, errors="replace", timeout=60,
+                    )
+                    if message is None:
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                    else:
+                        self.assertNotEqual(result.returncode, 0)
+                        self.assertIn(message, result.stderr)
+                        if other == "v18.2.0":
+                            self.assertIn(windows_root + "\\other\\node.exe", result.stderr)
 
     def test_install_switches_repository_location(self):
         # Clone from local bare repositories instead of GitHub.

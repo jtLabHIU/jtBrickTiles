@@ -53,6 +53,8 @@ fi
 if [ "$target" != "s3h" ]; then
     require_current_node_update || exit 1
 fi
+# Check the Node.js in use before taking locks or stopping anything.
+require_windows_node_version || exit 1
 
 process_start_time() {
     local info

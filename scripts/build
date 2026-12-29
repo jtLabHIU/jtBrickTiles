@@ -65,6 +65,12 @@ fi
 if [ "$target" == "editor" ] || [ "$target" == "desktop" ] || [ "$target" == "dist" ]; then
     require_current_node_update || exit 1
 fi
+# Check the Node.js in use before taking locks or replacing logs. MakeCode runs in WSL, everything else on Windows.
+if [ "$target" == "microbit" ]; then
+    require_wsl_node_version || exit 1
+else
+    require_windows_node_version || exit 1
+fi
 if [ "$target" != "s3h" ] && [ "$target" != "microbit" ]; then lock_target editor || exit 1; fi
 if [ "$target" == "desktop" ] || [ "$target" == "dist" ] || [ "$target" == "s3h" ]; then
     lock_target desktop || exit 1
