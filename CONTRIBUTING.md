@@ -75,6 +75,9 @@ gh pr create --web
 - 題名は、`feat: add ...` や `fix: keep ...` のような英語の形にします。
 - 本文は、[ひな形](.github/pull_request_template.md) の項目に沿って書きます。特に「確かめていないこと」を省かないでください。
   scratch-editorとscratch-desktopでは大元のひな形が出るので、jtBrickTilesのひな形の内容に置き換えます。
+- 最初の行にIssueを `jtLabHIU/jtBrickTiles#12` の形で書きます。`Closes jtLabHIU/jtBrickTiles#12` と書くと、マージしたときにIssueが閉じます。
+  `Closes` は、Issueを終えるPRだけに付けます。複数のリポジトリにまたがる場合は、最後にマージするPRだけです。
+- ひな形の説明用のコメント（`<!-- -->`）は、出す前にすべて消します。残すと、Squash後のコミットに入ります。
 - 次の開発に役立つことが分かったら、`docs/knowledge/` にも加えます。
 - 宛先が `jtLabHIU` のリポジトリの既定のブランチになっていることを確かめます。
 
