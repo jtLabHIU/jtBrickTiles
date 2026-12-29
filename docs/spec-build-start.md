@@ -12,6 +12,12 @@
 - 失敗した場合は、失敗した対象、原因、確認先を示します。
 - editorかDesktopを使う `build [editor]`・`build desktop`・`build dist`・`start [editor]`・`start desktop` は、最初に `logs/node-update.state` の記録と今のNode.jsのバージョン・クローン先を比べ、
   違えば `jtBrickTiles install` を案内して止めます。有効化は準備ができていなくてもシェルを開くためです。
+- Node.jsのバージョンは、いつでもプロジェクト全体で統一します。`build` と `start` のすべての対象で、実際に有効なバージョンを `scratch-editor/.nvmrc` と比べ、違えば止めます。自動では切り替えません。
+  - ロックの取得、ログの上書き、ほかのプロセスの停止より前に、一度だけ確かめます。途中で切り替えられた場合は見つけられません。
+  - `build microbit` ではWSLの `node` を、それ以外ではWindowsの `node.exe` を調べます。Windowsでは、`windows-npm.ps1` が使うもの（`NVM_SYMLINK` を優先）と、
+    s3hの `build.command` などが使うPATHの先頭のものの両方を調べます。
+  - バージョンが違えば `jtBrickTiles activate`、PATHの先頭に別のNode.jsがあればPATHの見直し、`.nvmrc` を読めなければ `jtBrickTiles install` を案内します。調べられなかった場合は、違う場合と区別して示します。
+  - 先頭の `v` と改行コードの違いは無視します。`install` から呼ばれる `build` では確かめません。
 - 同時実行は `scripts/operation-locks.sh` のロックで防ぎます。取るロックは次のとおりです。
 
 | コマンド | editor | desktop | s3h | pxt |

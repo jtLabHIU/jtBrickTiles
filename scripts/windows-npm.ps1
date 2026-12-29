@@ -5,7 +5,7 @@ param (
     [Parameter(Mandatory = $true)]
     [ValidateSet('install', 'install-without-optional', 'desktop-install', 'install-electron', 'rebuild-dependencies', 'clean', 'fetch', 'compile', 'package', 'package-dir',
         'start', 'workspace-start', 's3h-start', 'workspace-build', 'gui-clean', 'gui-dist',
-        'gui-register', 'gui-unregister', 'gui-link', 'build-info')]
+        'gui-register', 'gui-unregister', 'gui-link', 'build-info', 'node-versions')]
     [string]$Action,
     [ValidateSet('@scratch/task-herder', '@scratch/scratch-storage', '@scratch/scratch-svg-renderer',
         '@scratch/scratch-paint', '@scratch/scratch-render', '@scratch/scratch-vm', '@scratch/scratch-gui')]
@@ -72,6 +72,32 @@ function Remove-BrokenGuiLink {
 try {
     . (Join-Path $PSScriptRoot 'windows-environment.ps1')
     Update-EnvironmentFromRegistry
+
+    # Report the Node.js that this script uses, and the first one on PATH, which child processes
+    # and the packager of s3h use. They differ when another Node.js comes before nvm-windows.
+    if ($Action -eq 'node-versions') {
+        $selected = Find-WindowsNodeCommand 'node.exe'
+        $first = Get-Command 'node.exe' -CommandType Application -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+        if ($null -eq $selected -or $null -eq $first) {
+            throw 'Windows Node.js is not available. Run jtBrickTiles install first.'
+        }
+        Push-Location -LiteralPath $Directory
+        try {
+            foreach ($entry in @(@('selected', $selected), @('path', $first.Source))) {
+                $version = & $entry[1] '--version'
+                if ($LASTEXITCODE -ne 0 -or -not $version) {
+                    throw "Could not determine the version of $($entry[1])."
+                }
+                Write-Output "$($entry[0]) $version $($entry[1])"
+            }
+        }
+        finally {
+            Pop-Location
+        }
+        exit 0
+    }
+
     $npm = Find-WindowsNodeCommand 'npm.cmd'
     if ($null -eq $npm) {
         throw 'Windows npm is not available. Run jtBrickTiles install first.'

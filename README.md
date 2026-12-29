@@ -252,6 +252,14 @@ jtBrickTiles start s3h
 jtBrickTiles start desktop
 ```
 
+The whole project uses the Node.js version in `scratch-editor/.nvmrc`. Before doing
+anything else, `build` and `start` check the version that is really in use: the one of
+Windows, or the one of WSL for `build microbit`. If it is another version, for example
+because activation was skipped or another project switched Node.js, they stop and ask
+you to run `jtBrickTiles activate`; they never switch it by themselves. They also stop
+when another Node.js comes before nvm-windows in the PATH of Windows. Uninstall that
+one, or change the order. This check takes about a second.
+
 `build editor` builds the GUI without checking or building VM or other
 workspaces. `--rebuild` also builds VM; `--refresh` builds task-herder,
 scratch-storage, scratch-svg-renderer, scratch-paint, scratch-render and
