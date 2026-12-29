@@ -21,6 +21,14 @@
   scratch-editorのコミット時のフック（commitlint）がシステムのNode.js v12で動いて失敗します。
   nvmで `.nvmrc` のNode.jsを有効にし、`/usr/bin/git` でコミットします。
 
+## 大元の取り込み（scratch-editor・scratch-desktop）
+
+- 取り込みは、jtBrickTilesのメジャーアップデートのときを基本とし、頻繁には行いません。
+- 取り込みだけは、Squashせずマージコミットで入れます。どこまで取り込んだかをGitに残し、次の取り込みで同じ衝突を繰り返さないためです。
+- 取り込みのPRには、ほかの変更を混ぜません。題名は `chore: merge upstream ...` の形にし、本文の最初に「Squashしない」と書きます。
+- 作業ブランチへのコミットとpushも、ユーザーに確認します。
+- リポジトリの設定で、マージコミットを禁止しません。
+
 ## 拡張機能の一覧
 
 - GUIの拡張機能の一覧（`scratch-gui/src/lib/libraries/extensions/index.jsx`）は、名前が `FormattedMessage` の項目を
