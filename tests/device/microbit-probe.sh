@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check a micro:bit through jtS3H, which must be running, with the Node.js of Windows.
-usage="usage: microbit-probe.sh uart|gatt <name of the micro:bit, such as zozug> [seconds]"
+usage="usage: microbit-probe.sh uart|gatt <name of the micro:bit, five letters> [seconds]"
 if [ "$#" -lt 2 ] || [ "$#" -gt 3 ] || { [ "$1" != "uart" ] && [ "$1" != "gatt" ]; } ||
    [[ ! "$2" =~ ^[a-z]{5}$ ]] || [[ ! "${3:-1}" =~ ^[1-9][0-9]*$ ]]; then
     echo "$usage" >&2
