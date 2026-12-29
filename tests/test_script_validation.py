@@ -488,6 +488,26 @@ class ScriptValidationTests(unittest.TestCase):
             _, guidance, _ = activate("11")
             self.assertEqual(guidance, install)
 
+    def test_install_reports_missing_flock(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "jtBrickTiles").mkdir()
+            commands = root / "commands"
+            commands.mkdir()
+            # Provide everything needed up to the lock except flock itself, as on macOS.
+            for name in ("git", "realpath", "mkdir"):
+                (commands / name).symlink_to(shutil.which(name))
+            environment = os.environ.copy()
+            environment.update(ETROBO_ADDON=str(root), ETROBO_OS="mac", PATH=str(commands))
+            result = subprocess.run(
+                ["/bin/bash", str(ADDON_DIR / "scripts/install"), str(root / "repos")],
+                env=environment, capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("flock was not found", result.stderr)
+            self.assertNotIn("Another jtBrickTiles install", result.stderr)
+            self.assertFalse((root / "jtBrickTiles/logs").exists())
+
     def test_normal_install_clones_missing_repositories(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

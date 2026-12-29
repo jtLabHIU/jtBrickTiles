@@ -90,6 +90,10 @@ fi
 
 # Keep two installations from running at the same time.
 # Descriptors 6 to 9 belong to operation-locks.sh, so this lock uses 5.
+if ! command -v flock >/dev/null 2>&1; then
+    echo "Error: flock was not found. jtBrickTiles install needs a Linux environment with APT, such as Ubuntu on WSL." >&2
+    exit 1
+fi
 logs_dir="$addon_dir/logs"
 if ! mkdir -p "$logs_dir" || ! exec 5>"$logs_dir/node-update.lock"; then
     echo "Error: Could not prepare the installation lock in $logs_dir." >&2
