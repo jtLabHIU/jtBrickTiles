@@ -95,8 +95,8 @@ scratch-editor installation.
 If repositories or `.nvmrc` are missing, managed activation still opens the
 addon shell and sets its activation marker, but the required Node.js version
 cannot be activated until its version file is available.
-The lowercase command `jtbricktiles` is also available as an alias for
-`jtBrickTiles`.
+In the activated shell, the lowercase command `jtbricktiles` is also available
+as an alias for `jtBrickTiles`.
 
 On Windows, activation also checks the Node.js version last used to prepare
 and build the current editor and Desktop repositories. If the record is

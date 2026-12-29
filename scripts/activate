@@ -59,6 +59,10 @@ start_activated_shell() {
         exit 1
     fi
     export ETROBO_ADDON_JTBRICKTILES_ACTIVATION="activated"
+    # Provide the lowercase alias as a function. A file whose name differs only
+    # in case would overwrite scripts/jtBrickTiles on macOS.
+    jtbricktiles() { jtBrickTiles "$@"; }
+    export -f jtbricktiles
     exec bash -i
 }
 
@@ -113,6 +117,8 @@ if [ "$1" == "deactivate" ] || [ "$1" == "--deactivate" ]; then
         echo "Error: Could not access jtBrickTiles directory: $addon_dir" >&2
         exit 1
     fi
+    # Remove the lowercase alias inherited from the activated shell.
+    unset -f jtbricktiles
     exec bash -i
 fi
 

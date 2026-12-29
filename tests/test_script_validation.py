@@ -898,19 +898,57 @@ class ScriptValidationTests(unittest.TestCase):
                 self.assertIn(subcommand, result.stderr)
                 self.assertEqual(result.stdout, "")
 
-    def test_lowercase_launcher_alias_forwards_arguments(self):
-        environment = os.environ.copy()
-        environment["ETROBO_ADDON"] = str(ADDON_DIR.parent)
-        environment["PATH"] = f"{ADDON_DIR / 'scripts'}:{environment['PATH']}"
+    def test_activated_shell_provides_lowercase_alias(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            commands = root / "bin"
+            commands.mkdir()
+            launcher = commands / "jtBrickTiles"
+            launcher.write_text('#!/usr/bin/env bash\nprintf "<%s>" "$@"\nexit 7\n')
+            launcher.chmod(0o755)
+            environment = os.environ.copy()
+            environment.pop("BASH_FUNC_jtbricktiles%%", None)
+            environment.update(
+                HOME=str(root),
+                PATH=f"{commands}:{environment['PATH']}",
+                ACTIVATE_SCRIPT=str(ADDON_DIR / "scripts/activate"),
+                addon_dir=str(root),
+            )
+            # Run the real function, which replaces itself with an interactive shell.
+            result = subprocess.run(
+                [
+                    "bash",
+                    "-c",
+                    "unlock_node_update() { :; }; "
+                    "source <(sed -n '/^start_activated_shell() {$/,/^}$/p' \"$ACTIVATE_SCRIPT\"); "
+                    "start_activated_shell",
+                ],
+                input="jtbricktiles build 'two words'\nexit $?\n",
+                env=environment,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(result.returncode, 7, result.stderr)
+            self.assertIn("<build><two words>", result.stdout)
+
+    def test_tracked_files_do_not_differ_only_in_case(self):
         result = subprocess.run(
-            ["jtbricktiles", "--help"],
-            env=environment,
+            ["git", "-C", str(ADDON_DIR), "ls-files", "-z"],
             capture_output=True,
             text=True,
+            check=True,
         )
-        self.assertEqual(result.returncode, 0)
-        self.assertIn("usage: jtBrickTiles <command>", result.stdout)
-        self.assertEqual(result.stderr, "")
+        # Include directories, which collide in the same way as files.
+        paths = set()
+        for name in filter(None, result.stdout.split("\0")):
+            path = Path(name)
+            paths.update(str(item) for item in (path, *path.parents))
+        self.assertIn("scripts/jtBrickTiles", paths)
+        names = {}
+        for path in sorted(paths):
+            names.setdefault(path.casefold(), []).append(path)
+        self.assertEqual([group for group in names.values() if len(group) > 1], [])
 
     def test_existing_repository_must_be_valid(self):
         with tempfile.TemporaryDirectory() as temporary:
