@@ -20,6 +20,10 @@ AIエージェントが守る決まりは [AGENTS.md](AGENTS.md) にあります
    sudo apt install gh      # Macでは brew install gh
    gh auth login
    ```
+   作業の一覧（GitHubのProject）を `gh` で扱う場合は、権限を加えます。表示されるコードを、ブラウザで入力します。
+   ```sh
+   gh auth refresh -h github.com -s project
+   ```
    Ubuntuの標準のAPTで入る `gh` 2.46.0では、`gh issue view`・`gh pr view` に `--json` を付けない場合と、`gh pr edit` が、
    `Projects (classic) is being deprecated` と出て失敗します。GitHubの画面で見るか、この文書のコマンドを使ってください。
 3. scratch-editorとscratch-desktopはフォークなので、`gh` の宛先を大元ではなくjtLabHIUに決めておきます。
