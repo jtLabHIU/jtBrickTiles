@@ -45,7 +45,10 @@ The installer reads
 the Node.js version from `scratch-editor/.nvmrc`, installs and activates it
 with nvm, and installs nvm itself if needed. It uses `sudo apt` to install
 Git, curl, and the build tools required by native npm dependencies
-(`build-essential` and `python3`). In WSL it also installs Linux PowerShell
+(`build-essential` and `python3`), and the development tools GitHub CLI (`gh`)
+and ShellCheck (`shellcheck`). If `gh` is not logged in, the installer shows how
+to log in at the end; logging in is optional for building and running.
+In WSL it also installs Linux PowerShell
 (`pwsh`) for development regression tests. If the package is unavailable in
 the configured APT sources, it downloads and registers Microsoft's Ubuntu APT
 repository configuration before installing it. This changes system-wide APT

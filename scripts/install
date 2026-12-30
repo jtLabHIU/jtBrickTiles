@@ -229,15 +229,15 @@ if [ -n "$force_clean" ] && [ -z "$switch_from" ]; then
 fi
 
 # install required packages if not already installed
-echo "Updating APT package lists and installing tools needed to build the repositories ..."
+echo "Updating APT package lists and installing tools for building and developing the repositories ..."
 sudo apt update
 if [ "$?" != "0" ]; then
     echo "Error: Could not update the APT package lists." >&2
     exit 1
 fi
-sudo apt install -y git curl build-essential python3
+sudo apt install -y git curl build-essential python3 gh shellcheck
 if [ "$?" != "0" ]; then
-    echo "Error: Could not install the required packages (git, curl, build-essential, python3)." >&2
+    echo "Error: Could not install the required packages (git, curl, build-essential, python3, gh, shellcheck)." >&2
     exit 1
 fi
 
@@ -716,7 +716,15 @@ if [ "$ETROBO_OS" == "win" ] && [ -d "$jt_brick_tiles_repos/s3h" ]; then
     fi
 fi
 
+# Show how to log in to GitHub when needed. Only the stored token is looked up, so this also works offline.
+show_github_login_guide() {
+    if ! gh auth token --hostname github.com >/dev/null 2>&1; then
+        echo "GitHub CLI (gh) is not logged in. To work with issues and pull requests, run 'gh auth login'."
+    fi
+}
+
 if [ -n "$incomplete" ]; then
+    show_github_login_guide
     echo >&2
     echo "============================================================" >&2
     echo "ACTION REQUIRED: Repositories or Node.js version information are missing." >&2
@@ -863,6 +871,7 @@ if [ "$ETROBO_OS" == "win" ] && ! node_update_is_current; then
 fi
 
 echo "jtBrickTiles repositories and dependencies installed successfully."
+show_github_login_guide
 
 # Finish a switch in a shell activated for the new location.
 if [ -n "$switch_from" ]; then
