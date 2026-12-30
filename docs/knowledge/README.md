@@ -5,8 +5,9 @@
 | テーマ | ファイル |
 |---|---|
 | スクリプトと、WSL・Mac・Windowsの環境 | [scripts-and-environment.md](scripts-and-environment.md) |
+| micro:bit（USBシリアル、Bluetooth、MakeCodeの拡張機能） | [microbit.md](microbit.md) |
 
-micro:bitの知見は、Issue #6で加えます。それまでは [records/worklog.md](../../records/worklog.md) と [records/archive/](../../records/archive/) を検索します。
+ほかのテーマの過去の知見は、[records/archive/](../../records/archive/) にもあります。キーワードで検索し、触るときにここへ抜き出します。
 
 ## 書き方
 
