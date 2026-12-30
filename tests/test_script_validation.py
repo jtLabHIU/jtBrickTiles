@@ -517,7 +517,8 @@ class ScriptValidationTests(unittest.TestCase):
             commands.mkdir()
             git = shutil.which("git")
             for name, body in (
-                ("sudo", "exit 0"),
+                ("sudo", 'echo "sudo $*" >> "$SUDO_CALLS"'),
+                ("gh", '[ "$*" == "auth token --hostname github.com" ] && [ -n "$GH_LOGGED_IN" ]'),
                 ("dpkg", "echo i386"),
                 ("npm", "exit 0"),
                 ("git", (
@@ -540,7 +541,7 @@ class ScriptValidationTests(unittest.TestCase):
             environment.update(
                 ETROBO_ADDON=str(root), NVM_DIR=str(nvm), ETROBO_OS="linux",
                 PATH=f"{commands}{os.pathsep}{environment['PATH']}",
-                CALLS=str(root / "calls"),
+                CALLS=str(root / "calls"), SUDO_CALLS=str(root / "sudo-calls"), GH_LOGGED_IN="",
                 no_clone="inherited", incomplete="inherited", node_ready="inherited",
             )
             result = subprocess.run(
@@ -557,6 +558,12 @@ class ScriptValidationTests(unittest.TestCase):
                     "https://github.com/jtLabHIU/pxt-jtbricktiles.git",
                 ],
             )
+            # The development tools are installed, and a missing login is only explained.
+            self.assertIn(
+                "sudo apt install -y git curl build-essential python3 gh shellcheck",
+                (root / "sudo-calls").read_text().splitlines(),
+            )
+            self.assertEqual(result.stdout.count("gh auth login"), 1)
 
             existing = root / "existing-repos"
             for name in ("scratch-editor", "s3h"):
@@ -566,6 +573,7 @@ class ScriptValidationTests(unittest.TestCase):
             link.unlink()
             link.symlink_to(existing, target_is_directory=True)
             (root / "calls").write_text("")
+            environment["GH_LOGGED_IN"] = "yes"
             result = subprocess.run(
                 ["bash", str(ADDON_DIR / "scripts/install"), str(existing)],
                 env=environment, capture_output=True, text=True,
@@ -576,6 +584,7 @@ class ScriptValidationTests(unittest.TestCase):
                 ["https://github.com/jtLabHIU/scratch-desktop.git",
                  "https://github.com/jtLabHIU/pxt-jtbricktiles.git"],
             )
+            self.assertNotIn("gh auth login", result.stdout)
             self.assertTrue((existing / "scratch-desktop/.git").is_dir())
             self.assertTrue((root / "repos/s3h/.git").is_dir())
             self.assertIn("Using existing repository", (root / "jtBrickTiles/logs/install_s3h.log").read_text())

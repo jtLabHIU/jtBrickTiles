@@ -15,9 +15,8 @@ AIエージェントが守る決まりは [AGENTS.md](AGENTS.md) にあります
 
 1. [README.md](README.md) の手順で環境を準備します。リポジトリは `repos/` の中から開けます。
    `build` と `start` はWindows（WSL）専用です。Macでは、文書の変更や、スクリプトの一部のテストができます。
-2. GitHub CLI（`gh`）を導入し、ログインします。`jtBrickTiles install` では導入されません。
+2. GitHub CLI（`gh`）にログインします。Ubuntuでは `jtBrickTiles install` が `gh` を導入します。Macでは、先に `brew install gh` で導入します。
    ```sh
-   sudo apt install gh      # Macでは brew install gh
    gh auth login
    ```
    作業の一覧（GitHubのProject）を `gh` で扱う場合は、権限を加えます。表示されるコードを、ブラウザで入力します。
