@@ -37,7 +37,11 @@
 - `.claude/skills/` は、特定の作業の手順（スキル）の配置先です。Claude Codeは作業に応じて自動で読み込みます。ほかのエージェントは、対応する `SKILL.md` を直接読みます。
 - `pages/` は、GitHub Pagesで公開する最初のページです。
 - `.github/workflows/pages.yml` は、GitHub Pagesに配信するワークフローです。「Actions」の画面から手動で実行します。
-- `records/` は、Issueで進める前の開発記録の配置先です。`records/backlog.md` と `records/worklog.md` には追記しません。Issue #6で新しい置き場所に移すまで、読むだけにします。`records/archive/` は過去の記録で、書いてある内容は書き換えません。`records/archive/migration/` は、旧版から現行版への移行段階の記録と、当時のソースや画像です。
+- `records/` は、Issueで進める前（2026年12月まで）の開発記録の配置先です。追記せず、書いてある内容も書き換えません。
+  - `records/archive/worklog-2026-12.md`：2026年12月9日〜26日の作業記録。
+  - `records/archive/worklog-2026-12-27.md`：2026年12月27日〜30日の作業記録。
+  - `records/archive/migration/`：旧版から現行版への移行段階（2026年12月9日まで）の記録と、当時のソースや画像。
+  - `records/backlog.md`：移した先への案内。
 
 内部スクリプトは、外部リポジトリを次の固定パスから参照します。実際のクローン先は `repos/` のリンク先です。
 
@@ -61,6 +65,8 @@ Windows側での実行を優先し、Ubuntu側での実行方法や依存関係�
 - 基本的な処理は極力Bashで行い、Windows PowerShellは必要な場合に限って使用します。
 
 ## 開発の進め方
+
+対話と確認を、すべての作業の基本にします。エージェントは、案とその理由を示し、ユーザーの考えを聞いてから決めます。一部への返事を、残りへの承認とは見なしません。
 
 作業はIssue、作業ブランチ、PRで進めます。コマンドを含む手順は [CONTRIBUTING.md](CONTRIBUTING.md) にあります。
 
@@ -131,6 +137,7 @@ Windows側での実行を優先し、Ubuntu側での実行方法や依存関係�
 | s3hの変更・テスト・コミット | [repos/s3h/AGENTS.md](repos/s3h/AGENTS.md) |
 | pxt-jtbricktilesの変更・テスト・コミット | [repos/pxt-jtbricktiles/AGENTS.md](repos/pxt-jtbricktiles/AGENTS.md) |
 | `scripts/` の変更、WSL・Mac・Windowsの違いが関わる作業 | [docs/knowledge/scripts-and-environment.md](docs/knowledge/scripts-and-environment.md) |
+| micro:bitのプログラム・拡張機能・通信に関わる作業 | [docs/knowledge/microbit.md](docs/knowledge/microbit.md) |
 | 知見・決定・構想を書くとき | [docs/knowledge/README.md](docs/knowledge/README.md)・[docs/design/README.md](docs/design/README.md)・[docs/roadmap.md](docs/roadmap.md) |
 | micro:bitの実機での確認・計測 | [microbit-device-check](.claude/skills/microbit-device-check/SKILL.md) |
 
