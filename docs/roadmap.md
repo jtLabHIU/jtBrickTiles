@@ -17,6 +17,7 @@
 4. ブラウザ版で、micro:bitをBluetoothで使えるようにする（[#16](https://github.com/jtLabHIU/jtBrickTiles/issues/16)）
 5. READMEと説明書を整える（[#19](https://github.com/jtLabHIU/jtBrickTiles/issues/19)）
 6. jtLabの拡張機能のESLintの指摘を直す（[#23](https://github.com/jtLabHIU/jtBrickTiles/issues/23)）
+7. Bashのスクリプトを `shellcheck` で調べ、警告を直す（[#27](https://github.com/jtLabHIU/jtBrickTiles/issues/27)）
 
 ## バージョン4
 

@@ -24,7 +24,7 @@
 - 既存ディレクトリがGitリポジトリでない場合は、誤った上書きをせずエラーにします。
 - 各リポジトリのログは別々に `logs/install_<repository-name>.log`へ保存します。
 - `ETROBO_OS=win` ではs3h側の `scripts/install-external-apps.sh` を呼び出して外部アプリを準備します。他のOSでは呼び出しません。取得方法、依存コマンド、検証、ライセンスはs3h側で管理します。
-- APTで `git`・`curl`・`build-essential`・`python3` を導入します。ビルドに必要なパッケージが増えた場合は、エージェントが判断して加えます。
+- APTで `git`・`curl`・`build-essential`・`python3` と、開発用の `gh`・`shellcheck` を導入します。ビルドに必要なパッケージが増えた場合は、エージェントが判断して加えます。`gh` にログインしていない場合は、最後に `gh auth login` を案内します。ログインは人が行い、していなくても `install` は失敗にしません。
 - WSLでは、Linux側のnvm/Node.js環境を準備し、そのインストール完了後、Windows側でのデバッグに必要なNode.js環境を`scripts/setup-windows-node.ps1` で準備します。Node.jsのバージョン管理にはnvmを使用します。
 - WSLでは回帰テスト用のLinux PowerShell (`pwsh`) がない場合にAPTで準備します。パッケージが利用できなければMicrosoft公式のUbuntu向けAPTリポジトリ設定を登録します。既存のMicrosoft設定があるのに取得できない場合は上書きせずエラーにします。
 - WindowsではWindows側のNode.jsを準備した後、各リポジトリの依存関係をWindows npmでインストールします。ネイティブパッケージのキャッシュ競合を防ぐため、`--foreground-scripts` でライフサイクルスクリプトを直列実行します。`.bin` に `.cmd` がない場合はLinux向け依存関係の可能性があるため、削除せずエラーにします。この判定では混在を完全には検出できません。
