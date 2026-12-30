@@ -37,11 +37,22 @@ AIエージェントが守る決まりは [AGENTS.md](AGENTS.md) にあります
 ## 1. Issue
 
 - 5つのリポジトリの分を、すべて [jtBrickTilesのIssue](https://github.com/jtLabHIU/jtBrickTiles/issues) に置きます。
-- 始める前に担当者を設定します。同時に進めるのは、1人1〜2件までにします。
+- 作業中のものと次に行うものは、[Project](https://github.com/orgs/jtLabHIU/projects/4) の「いま」に、進める順に並んでいます。「テーマ別」では、終わっていないIssueをすべて見渡せます。
+- 始める前に、担当者を設定し、IssueのステータスをIn progressに変えます。同時に進めるのは、1人1〜2件までにします。
+  ```sh
+  gh issue edit 12 --add-assignee @me
+  gh api -X PATCH repos/jtLabHIU/jtBrickTiles/issues/12 -f status='In progress' --jq .status.name
+  ```
 - 大きな変更は、先に案をコメントし、確認を受けてから実装します。
 - まだ構想の段階のものは、Issueではなく [docs/roadmap.md](docs/roadmap.md) に書きます。
 - 作業の途中で範囲外の問題を見つけたら、直すつもりがあり内容が具体的なものは、別のIssueにします。コメントだけに残すと、Issueを閉じたときに埋もれます。
 - 複数のリポジトリにまたがる場合は、必要なPRの一覧とマージの順番をIssueに書きます。
+
+Projectは誰でも読めますが、変えられるのは管理者だけです。管理者は次のことをします。
+
+- 新しいIssueは自動で加わるので、「テーマ」を選び、進める順の位置に動かします。
+- 次に行う2〜3件のステータスをTodoにします。それ以外はBacklogのままにします。
+- 状態はIssueの側で変えます。Projectの「Status」は、Issueのステータスに合わせて変わります。
 
 ## 2. 作業ブランチ
 
