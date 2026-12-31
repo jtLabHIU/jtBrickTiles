@@ -21,9 +21,18 @@
 
 ## 改変版の注記
 
-- 改変版には、独立したものであることを示す短い注記を、見える位置に置きます。最初のページにはあり、editorの画面には
-  [#13](https://github.com/jtLabHIU/jtBrickTiles/issues/13) で加えます。
+- 改変版には、独立したものであることを示す短い注記を、見える位置に置きます。最初のページと、editorの画面にあります。
 - 「オープンソースのScratchエディターを基にしている」という説明は、許可なく書けます。許可の問い合わせ先は trademarks@scratch.org です。
+
+editorの画面の注記は、2026-12-30〜31に決めました（経緯は [#13](https://github.com/jtLabHIU/jtBrickTiles/issues/13) と
+[scratch-editorのPR #1](https://github.com/jtLabHIU/scratch-editor/pull/1)）。
+
+- 画面の下端に、高さ20pxの帯で出します。文面は最初のページと同じで、editorの言語によらず日本語です。
+- 「わかりました」を押すと消えますが、押したことは記憶しません。開くたびに見せるためです。
+- 最初のページから来たときは出しません。同じ注記を読んだ直後だからです。どこから来たか分からないときは出します。
+- 最初のページのリンクに `?from=...` のような印を付ける方法は選びませんでした。そのURLがブックマークや共有に使われると、直接開いた人にも出なくなるためです。
+- 大元の更新と衝突しにくいように、注記は独立したファイル（`packages/scratch-gui/src/playground/notice.js`）に置きます。
+- Desktop版には出していません。残っている名前とロゴの扱いとあわせて決めます。
 
 ## 参考にした例
 
@@ -32,5 +41,5 @@
 
 ## まだ決めていないこと
 
-- Desktop版に残る `Scratch 3.exe`、アイコン、「About」などの見出しの扱い。`Scratch 3.exe` を変える場合は、s3hの `src/startup.js`、jtBrickTilesの
+- Desktop版に残る `Scratch 3.exe`、アイコン、「About」などの見出しの扱いと、独立したものであることの注記の出し方。`Scratch 3.exe` を変える場合は、s3hの `src/startup.js`、jtBrickTilesの
   `scripts/assemble-dist.sh` とテストも合わせて直します。
