@@ -1,0 +1,349 @@
+#!/usr/bin/env python3
+"""Measure how much of the radio of many micro:bits arrives. See README.md for how to use it.
+
+All micro:bits run check/main.ts. One of them is connected by USB and passes the requests to the others by radio.
+The format of the requests and replies is in check/main.ts.
+"""
+import argparse
+import json
+from pathlib import Path
+import queue
+import random
+import struct
+import subprocess
+import sys
+import threading
+import time
+
+FOLDER = Path(__file__).resolve().parent
+MAX_GROUPS = 16
+MAX_SENDERS = 8  # of one group
+LAST_BAND = 83
+
+
+class RadioError(Exception):
+    pass
+
+
+class Bridge:
+    """The lines of the micro:bit connected by USB."""
+
+    def __init__(self, command):
+        self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+        self.lines = queue.Queue()
+        threading.Thread(target=self._read, daemon=True).start()
+        first = self.next_line(30)
+        if first is None or not first.startswith("ready"):
+            raise RadioError("Could not talk to the micro:bit connected by USB.")
+
+    def _read(self):
+        for line in self.process.stdout:
+            self.lines.put(line.strip())
+        self.lines.put(None)
+
+    def next_line(self, timeout):
+        try:
+            line = self.lines.get(timeout=max(0, timeout))
+        except queue.Empty:
+            return None
+        if line is None:
+            raise RadioError("The connection to the micro:bit was closed.")
+        return line
+
+    def write(self, line):
+        self.process.stdin.write(line + "\n")
+        self.process.stdin.flush()
+
+    def close(self):
+        self.process.stdin.close()
+        try:
+            self.process.wait(10)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+
+
+class Boards:
+    """The micro:bits, as seen through the one connected by USB."""
+
+    def __init__(self, bridge):
+        self.bridge = bridge
+        self.replies = []
+
+    def request(self, data, attempts=3):
+        """Send one request to all micro:bits, and wait until it was passed on."""
+        # A line can be lost while the micro:bit is busy, so try again.
+        for _ in range(attempts):
+            self.bridge.write(data.hex())
+            end = time.monotonic() + 0.5
+            while time.monotonic() < end:
+                line = self.bridge.next_line(end - time.monotonic())
+                if line == "ok":
+                    return True
+                self._keep(line)
+        if attempts == 1:
+            return False
+        raise RadioError("The micro:bit connected by USB does not answer. Write the program \"check\" to it.")
+
+    def _keep(self, line):
+        if line and line.startswith("> "):
+            try:
+                self.replies.append(bytes.fromhex(line[2:]))
+            except ValueError:
+                pass  # a damaged line
+
+    def collect(self, seconds):
+        """Return the replies that came until now, and those of the given time."""
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            self._keep(self.bridge.next_line(end - time.monotonic()))
+        replies, self.replies = self.replies, []
+        return replies
+
+    def ask(self, data, matches, attempts=12):
+        """Repeat a request to one micro:bit until its reply comes."""
+        self.replies = []
+        for _ in range(attempts):
+            self.request(data)
+            end = time.monotonic() + 0.25
+            while True:
+                for reply in self.replies:
+                    if matches(reply):
+                        return reply
+                self.replies = []
+                if time.monotonic() >= end:
+                    break
+                self._keep(self.bridge.next_line(end - time.monotonic()))
+        return None
+
+    def find(self, quiet_rounds=4, wait=0.6):
+        """Return the version of every micro:bit in reach, by its id."""
+        found = {}
+        # The micro:bit connected by USB may have been started just now, so give it more time to answer.
+        attempts = 12
+        # Many replies can collide, so go on until no new micro:bit appears for some rounds.
+        quiet = 0
+        while quiet < quiet_rounds:
+            before = len(found)
+            self.request(bytes([1, int(wait * 100)]), attempts)
+            attempts = 3
+            for reply in self.collect(wait + 0.2):
+                if len(reply) == 9 and reply[0] == 2:
+                    found[reply[1:5]] = reply[5]
+            quiet = quiet + 1 if len(found) == before else 0
+        return found
+
+    def assign(self, layout):
+        for board in layout:
+            data = bytes([3]) + board["id"] + bytes([board["group"], board["member"], board["speed"]])
+            if not self.ask(data, lambda reply: reply[:1] == b"\x02" and reply[1:5] == board["id"] and
+                            reply[6:9] == data[5:8]):
+                raise RadioError(f"{name(board)} did not take its role. Check its battery and distance.")
+
+    def start(self, run, condition, settings):
+        """Start a measurement on all micro:bits at the same time, and wait until it ends."""
+        start = time.monotonic() + 1.5
+        while (left := start - time.monotonic()) > 0.25:
+            # Never repeat an old delay: the next one is counted anew.
+            self.request(struct.pack("<BBHHHHBBBBH", 4, run, int(left * 1000), int(settings["seconds"] * 10),
+                                     settings["interval"], settings["jitter"], condition["band"], condition["step"],
+                                     settings["power"], settings["length"],
+                                     sum(1 << (group - 1) for group in condition["groups"])), attempts=1)
+            time.sleep(0.05)
+        time.sleep(max(0, start + settings["seconds"] + 0.5 - time.monotonic()))
+
+    def report(self, run, layout, groups):
+        """Return what each receiver got from each sender, or raise an error if a result is missing."""
+        def result(board, index):
+            reply = self.ask(bytes([5]) + board["id"] + bytes([index]), lambda reply: len(reply) == 14 and
+                             reply[0] == 6 and reply[1:5] == board["id"] and reply[8] == index)
+            if reply is None:
+                raise RadioError(f"no result from {name(board)}")
+            if reply[5] != run or reply[6] != board["group"] or reply[7] != board["member"]:
+                raise RadioError(f"{name(board)} did not take part, or was restarted")
+            return struct.unpack("<HHB", reply[9:14])
+
+        links = []
+        for group in groups:
+            receiver = next(board for board in layout if board["group"] == group and board["member"] == 0)
+            for sender in layout:
+                if sender["group"] != group or sender["member"] == 0:
+                    continue
+                sent = result(sender, 0)[0]
+                received, missed, strength = result(receiver, sender["member"])
+                links.append({"group": group, "member": sender["member"], "sent": sent, "received": received,
+                              "missed_in_a_row": missed, "strength": -strength if received else None})
+        return links
+
+
+def name(board):
+    return f"{chr(64 + board['group'])}{board['member'] or 'R'} (V{board['version']})"
+
+
+def make_layout(found, sender_version, receiver_version, groups=None):
+    """Give each group one receiver, and share the senders among the groups."""
+    boards = sorted(found.items())
+    receivers = [board for board, version in boards if version == receiver_version]
+    senders = [board for board, version in boards if version == sender_version]
+    if sender_version == receiver_version:
+        count = groups or max(1, len(boards) // 3)
+        receivers, senders = receivers[:count], senders[count:]
+    count = min(groups or MAX_GROUPS, len(receivers), len(senders), MAX_GROUPS)
+    if count == 0 or (groups and count < groups):
+        raise RadioError(f"Not enough micro:bits: {len(receivers)} to receive, {len(senders)} to send.")
+    senders = senders[:count * MAX_SENDERS]
+    layout = []
+    for group in range(1, count + 1):
+        members = senders[group - 1::count]
+        # Fewer senders send more often, so that all groups are equally busy.
+        speed = round(10 * len(senders[::count]) / len(members))
+        layout.append({"id": receivers[group - 1], "version": receiver_version, "group": group, "member": 0, "speed": 10})
+        layout += [{"id": board, "version": sender_version, "group": group, "member": member, "speed": speed}
+                   for member, board in enumerate(members, 1)]
+    return layout
+
+
+def make_conditions(plan, count, band, step, round_number):
+    """Return the measurements of one round. Each has a label, the bands and the groups that take part."""
+    everyone = list(range(1, count + 1))
+    one = [round_number % count + 1]
+
+    def condition(label, band, step, groups):
+        if band + step * (max(groups) - 1) > LAST_BAND:
+            raise RadioError(f"{label}: the bands go beyond {LAST_BAND}. Use fewer groups, or a smaller --band or --step.")
+        return {"label": label, "band": band, "step": step, "groups": groups}
+
+    if plan == "compare":
+        return [condition("one group", band, 0, one), condition("all, own bands", band, step, everyone),
+                condition("all, same band", band, 0, everyone)]
+    if plan == "spacing":
+        return [condition(f"spacing {size:2} MHz", band, size, everyone) for size in (0, 1, 2, 3, 5, 8)
+                if band + size * (count - 1) <= LAST_BAND]
+    # The order is random, so that a change with time does not look like one with the band.
+    bands = list(range(0, LAST_BAND + 1, step))
+    random.shuffle(bands)
+    return [condition(f"band {number:2}", number, 0, one) for number in bands]
+
+
+def total(links):
+    sent = sum(link["sent"] for link in links)
+    received = sum(link["received"] for link in links)
+    strengths = [link["strength"] for link in links if link["strength"] is not None]
+    # Compare senders over all runs, so that a short run does not decide the worst one.
+    senders = {}
+    for link in links:
+        one = senders.setdefault((link["group"], link["member"]), [0, 0])
+        one[0] += link["sent"]
+        one[1] += link["received"]
+    return {"sent": sent, "received": received, "percent": 100 * received / sent if sent else 0,
+            "worst": min((100 * got / of if of else 0 for of, got in senders.values()), default=0),
+            "missed": max((link["missed_in_a_row"] for link in links), default=0),
+            "strength": sum(strengths) / len(strengths) if strengths else None}
+
+
+def show(label, links):
+    result = total(links)
+    strength = "-" if result["strength"] is None else f"{result['strength']:.0f} dBm"
+    print(f"  {label:16} {result['percent']:6.2f}%  worst {result['worst']:6.2f}%  "
+          f"{result['received']}/{result['sent']}  in a row {result['missed']}  {strength}", flush=True)
+
+
+def measure(boards, layout, plan, rounds, band, step, settings):
+    """Run all conditions in turn, several times, and return the results."""
+    count = max(board["group"] for board in layout)
+    results = []
+    problems = []
+    run = random.randrange(256)
+    for round_number in range(rounds):
+        print(f"round {round_number + 1}/{rounds}", flush=True)
+        for condition in make_conditions(plan, count, band, step, round_number):
+            for attempt in range(2):
+                run = (run + 1) % 256
+                boards.start(run, condition, settings)
+                try:
+                    links = boards.report(run, layout, condition["groups"])
+                    break
+                except RadioError as error:
+                    print(f"  {condition['label']}: {error}", flush=True)
+                    problems.append(f"{condition['label']}: {error}")
+                    # A micro:bit that was restarted has lost its role.
+                    boards.assign(layout)
+            else:
+                continue
+            show(condition["label"], links)
+            results.append({"round": round_number + 1, **condition, "links": links})
+    return results, problems
+
+
+def parse(arguments):
+    parser = argparse.ArgumentParser(prog="microbit-radio.sh", description="Measure the radio of many micro:bits.")
+    parser.add_argument("plan", choices=["find", "compare", "spacing", "sweep"])
+    parser.add_argument("--senders", type=int, choices=[1, 2], default=2, help="version of the senders (default 2)")
+    parser.add_argument("--receivers", type=int, choices=[1, 2], default=1, help="version of the receivers (default 1)")
+    parser.add_argument("--groups", type=int, help="number of groups (default: as many as possible)")
+    parser.add_argument("--rounds", type=int, default=3)
+    parser.add_argument("--seconds", type=float, default=20, help="length of one measurement (default 20)")
+    parser.add_argument("--band", type=int, default=0, help="band of the first group (default 0)")
+    parser.add_argument("--step", type=int, help="distance of the bands (default 8, or 5 for sweep)")
+    parser.add_argument("--interval", type=int, default=80, help="shortest time between packets in ms (default 80)")
+    parser.add_argument("--jitter", type=int, default=40, help="longest random time added to it in ms (default 40)")
+    parser.add_argument("--power", type=int, default=6, help="transmit power, 0 to 7 (default 6)")
+    parser.add_argument("--length", type=int, default=18, help="bytes of a packet, 6 to 19 (default 18)")
+    parser.add_argument("--output", type=Path, help="write the results to this JSON file")
+    options = parser.parse_args(arguments)
+    if options.step is None:
+        options.step = 5 if options.plan == "sweep" else 8
+    limits = {"groups": (1, MAX_GROUPS), "rounds": (1, 1000), "seconds": (1, 600), "band": (0, LAST_BAND),
+              "step": (1, LAST_BAND), "interval": (1, 10000), "jitter": (0, 10000), "power": (0, 7), "length": (6, 19)}
+    for option, (low, high) in limits.items():
+        value = getattr(options, option)
+        if value is not None and not low <= value <= high:
+            parser.error(f"--{option} must be {low} to {high}")
+    return options
+
+
+def main(options, bridge):
+    boards = Boards(bridge)
+    found = boards.find()
+    versions = list(found.values())
+    print(f"found: V1 x {versions.count(1)}, V2 x {versions.count(2)}", flush=True)
+    if options.plan == "find":
+        return 0
+    layout = make_layout(found, options.senders, options.receivers, options.groups)
+    # Stop before the first measurement if the bands do not fit.
+    make_conditions(options.plan, max(board["group"] for board in layout), options.band, options.step, 0)
+    boards.assign(layout)
+    print("roles: " + ", ".join(name(board) + ("" if board["speed"] == 10 else f" x{board['speed'] / 10:g}")
+                                for board in layout), flush=True)
+    settings = {key: getattr(options, key) for key in ("seconds", "interval", "jitter", "power", "length")}
+    results, problems = measure(boards, layout, options.plan, options.rounds, options.band, options.step, settings)
+
+    # Show all rounds together. "worst" is the sender with the lowest share.
+    print("total")
+    for label in sorted({result["label"] for result in results}):
+        show(label, [link for result in results if result["label"] == label for link in result["links"]])
+    if options.output:
+        # Leave out the ids, which belong to single micro:bits.
+        roles = [{key: value for key, value in board.items() if key != "id"} for board in layout]
+        options.output.write_text(json.dumps({"plan": options.plan, "settings": settings, "roles": roles,
+                                              "results": results, "problems": problems}, indent=1) + "\n")
+        print(f"wrote {options.output}")
+    if problems:
+        print(f"{len(problems)} measurement(s) had a problem, see above")
+    return 0 if results and not problems else 1
+
+
+if __name__ == "__main__":
+    selected = parse(sys.argv[2:])
+    connection = None
+    try:
+        connection = Bridge(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", sys.argv[1]])
+        status = main(selected, connection)
+    except RadioError as failure:
+        print(f"Error: {failure}", file=sys.stderr)
+        status = 1
+    except KeyboardInterrupt:
+        status = 130
+    finally:
+        if connection:
+            connection.close()
+    sys.exit(status)

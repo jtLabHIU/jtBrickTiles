@@ -56,3 +56,7 @@ bash tests/device/microbit-probe.sh gatt <micro:bitの5文字の名前> [秒数]
 - `uart`：命令を一通り送ったあと、値を読み続け（既定60秒）、返答が止まった回数と失敗の数を出す。
 - `gatt`：「Hi」とハートを表示し、ボタンAとBが押されるのを待つ（既定25秒）。V2では、加速度・方角・温度も読む。
 - 期待どおりなら `PASSED`、そうでなければ `FAILED` を出す。端子とイベント、Scratchのブロックは、上のプロジェクトで確かめる。
+
+## 複数台のmicro:bitの無線
+
+無線が届く割合を測るプログラムとスクリプトは、[microbit-radio/](microbit-radio/README.md) にあります。jtS3Hは使いません。
