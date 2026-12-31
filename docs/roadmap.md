@@ -11,13 +11,11 @@
 ヘルパー（jtS3H）を使わずに、ブラウザだけでmicro:bitを使えるようにします。MakeCodeの拡張機能、USB（Web Serial）での接続、GitHub Pagesでの公開は済んでいます。
 残りは、次の順に進めます。
 
-1. 開発用のツールを `install` で導入する（[#14](https://github.com/jtLabHIU/jtBrickTiles/issues/14)）
-2. 公開中のeditorに、独立したものであることの注記を加える（[#13](https://github.com/jtLabHIU/jtBrickTiles/issues/13)）
-3. 複数台のmicro:bitの無線を実機で確かめる（[#15](https://github.com/jtLabHIU/jtBrickTiles/issues/15)）
-4. ブラウザ版で、micro:bitをBluetoothで使えるようにする（[#16](https://github.com/jtLabHIU/jtBrickTiles/issues/16)）
-5. READMEと説明書を整える（[#19](https://github.com/jtLabHIU/jtBrickTiles/issues/19)）
-6. jtLabの拡張機能のESLintの指摘を直す（[#23](https://github.com/jtLabHIU/jtBrickTiles/issues/23)）
-7. Bashのスクリプトを `shellcheck` で調べ、警告を直す（[#27](https://github.com/jtLabHIU/jtBrickTiles/issues/27)）
+1. 複数台のmicro:bitの無線を実機で確かめる（[#15](https://github.com/jtLabHIU/jtBrickTiles/issues/15)）
+2. ブラウザ版で、micro:bitをBluetoothで使えるようにする（[#16](https://github.com/jtLabHIU/jtBrickTiles/issues/16)）
+3. READMEと説明書を整える（[#19](https://github.com/jtLabHIU/jtBrickTiles/issues/19)）
+4. jtLabの拡張機能のESLintの指摘を直す（[#23](https://github.com/jtLabHIU/jtBrickTiles/issues/23)）
+5. Bashのスクリプトを `shellcheck` で調べ、警告を直す（[#27](https://github.com/jtLabHIU/jtBrickTiles/issues/27)）
 
 ## バージョン4
 
@@ -40,5 +38,5 @@
 
 ### 名前
 - **ロゴとキャラクターを見直す**：本格的に公開・紹介する前に行う（[今の決定](design/naming.md)）
-- **Desktop版に残る「Scratch」の名前とロゴの扱いを決める**（[関係する場所](design/naming.md)）
+- **Desktop版に残る「Scratch」の名前とロゴの扱いを決める**：独立したものであることの注記の出し方も、あわせて決める（[関係する場所](design/naming.md)）
 - **古い名前（jtScratch）への対応を外す**：すべてのPCとmicro:bitが新しい名前になったら、`jtScratch-uart` の受け付け、`scripts/rename-from-jtscratch.sh`、READMEの移行の節を消す
