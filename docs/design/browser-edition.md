@@ -43,6 +43,8 @@ Web Bluetoothは [#16](https://github.com/jtLabHIU/jtBrickTiles/issues/16) で�
 2026-12-27に決め、2026-12-28に配信を始めました。
 
 - ワークフロー（`.github/workflows/pages.yml`）はjtBrickTilesに置き、scratch-editorの `jtBrickTiles` ブランチを取り出してビルドします。手動の実行で配信します。
+- micro:bitに書き込むUART版のhexも、配信のときに `pxt-jtbricktiles` の `main` から取り込み、最初のページから直接ダウンロードできるようにします（2027-01-01）。
+  GitHubのフォルダーへのリンクは慣れない人に難しく、Releasesはhexを変えるたびに作る手間があるため、選びませんでした。ライセンスの文書も一緒に載せます。
 - scratch-editorのActionsは有効にしません。有効にすると大元のワークフロー10個が対象になり、プッシュのたびにビルドや配信が動くためです。
   大元のワークフローのファイルも、更新を取り込むときの衝突を避けるために変えません。
 - 公開ページのeditorは、s3hに自動で接続しません。s3hは公開ページからの接続を断るため、失敗を繰り返すだけになるからです。
