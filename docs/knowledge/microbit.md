@@ -85,6 +85,20 @@
   s3hにも、10秒何も届かなければ `hi` で確かめて、つなぎ直す見張りがあります。
 - 2026-12-25・29
 
+### 許可済みのmicro:bitを、ページを再読み込みした後に探せない（Web Bluetooth）
+
+- **原因**：許可済みの台を調べる `navigator.bluetooth.getDevices()` が、標準の設定のChrome 154（Windows）にはありません。
+  [公式の対応表](https://github.com/WebBluetoothCG/web-bluetooth/blob/main/implementation-status.md)では、ChromeOSも同じです。
+- **対応**：選ばれた台をページの中で覚えておき、再読み込みの後はもう一度選んでもらいます。Web Serialの `getPorts()` は使えるため、USBとは動きが違います。
+- 2026-12-31（[#17](https://github.com/jtLabHIU/jtBrickTiles/issues/17)）
+
+### 送り出しが止まったかは、返答を待つ間、繰り返し調べる
+
+- **起きること**：読み取りの10秒後に1回だけ調べると、その間にボタンなどの通知が届いた後で止まった場合に、止まったことを見逃します。
+- **対応**：ブラウザから直接つなぐ経路は、読み取りが終わるまで調べ続けます。s3hは [#32](https://github.com/jtLabHIU/jtBrickTiles/issues/32) で直します。
+- **確かめ方**：コードの確認で見つけ、模擬のテストで確かめました。実機では起こしていません。
+- 2027-01-01（[scratch-editorのPR #2](https://github.com/jtLabHIU/scratch-editor/pull/2)）
+
 ### 書き込みと、V1の通知は20バイトまで
 
 - **起きたこと**：GATT版でイベント6つの通知の依頼（24バイト）を一度に書くと、接続直後から読み書きがすべて時間切れになりました。
