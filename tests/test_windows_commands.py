@@ -593,7 +593,7 @@ class WindowsCommandsTests(unittest.TestCase):
             self.assertIn(f"-V1Hex {folder}/jtbricktiles-{program}-v1.hex", call)
             self.assertIn(f"-V2Hex {folder}/jtbricktiles-{program}-v2.hex", call)
         (self.root / "calls").unlink()
-        for args in (("gatt-check",), ("uart", "gatt")):
+        for args in (("gatt-check",), ("uart", "gatt"), ("uart", "a.hex"), ("a.hex", "b.hex", "c.hex"), ("--again",)):
             result = self.run_command("flash", *args)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("Invalid flash arguments", result.stderr)
@@ -607,49 +607,65 @@ class WindowsCommandsTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("was not written", result.stderr)
 
+    def test_flash_takes_hex_files(self):
+        self.mock("wslpath", 'printf "%s\n" "$2"')
+        one, two = self.root / "my program.hex", self.root / "another.hex"
+        for path in (one, two):
+            path.write_text("hex")
+        # The programs of jtBrickTiles are not needed, and their lock is not taken.
+        for args, second in (((str(one),), one), ((str(one), str(two)), two)):
+            result = self.run_command("flash", *args)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((self.root / "calls").read_text().splitlines()[-1].endswith(f"-V1Hex {one} -V2Hex {second}"))
+        self.assertFalse((self.addon / "logs/operation-pxt.lock").exists())
+        (self.root / "calls").unlink()
+        result = self.run_command("flash", str(self.root / "none.hex"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("none.hex", result.stderr)
+        self.assertNotIn("repos pull", result.stderr)
+        self.assertFalse((self.root / "calls").exists())
+
+    def test_flash_repeat_tells_the_numbers_after_ctrl_c(self):
+        self.prepare_dist()
+        self.mock("wslpath", 'printf "%s\n" "$2"')
+        for lines, status, expected in (
+            ("#total 1 0\\r\\n#total 3 0\\r\\n", 0, "Finished. Written: 3, failed: 0"),
+            ("#total 2 1\\n", 1, "Finished. Written: 2, failed: 1"),
+            ("#total 1 0\\n#writing V2\\n", 1, "Stopped while writing to a micro:bit V2"),
+            ("", 0, "Finished. Written: 0, failed: 0"),
+        ):
+            self.mock("powershell.exe", f'echo "$*" >> "$CALLS"; printf "{lines}"; echo ready; exec sleep 20')
+            # Ctrl+C reaches every process of the terminal.
+            process = subprocess.Popen(
+                ["bash", str(self.scripts / "flash"), "--repeat"], env=self.environment, start_new_session=True,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            )
+            output = ""
+            while "ready" not in output:
+                line = process.stdout.readline()
+                self.assertTrue(line, output)
+                output += line
+            os.killpg(process.pid, signal.SIGINT)
+            output += process.communicate(timeout=10)[0]
+            self.assertEqual(process.returncode, status, output)
+            self.assertIn(expected, output)
+            self.assertIn("will be replaced", output)
+            self.assertIn("Close the tabs of MakeCode first", output)
+            self.assertNotIn("#", output)
+        call = (self.root / "calls").read_text().splitlines()[-1]
+        self.assertIn("jtbricktiles-uart-v1.hex", call)
+        self.assertTrue(call.endswith("-Repeat"))
+        self.mock("powershell.exe", "echo broken; exit 3")
+        result = self.run_command("flash", "gatt", "--repeat")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("stopped unexpectedly (exit code 3)", result.stderr)
+
     @unittest.skipUnless(
         shutil.which("powershell.exe") and shutil.which("wslpath"),
         "Windows PowerShell and wslpath are required",
     )
     def test_windows_flash_chooses_the_hex_and_checks_the_result(self):
-        # Replace the drives of the micro:bits with folders, and the copy with one that remounts the drive.
-        script = r"""
-$ErrorActionPreference = 'Stop'
-$base = Join-Path ([IO.Path]::GetTempPath()) ('jtbricktiles flash ' + [guid]::NewGuid())
-$null = New-Item -ItemType Directory $base
-try {
-    foreach ($version in 'v1', 'v2') { Set-Content (Join-Path $base "$version.hex") $version }
-    function global:Set-Details($letter, $id, $count) {
-        Microsoft.PowerShell.Management\Set-Content "${letter}:\DETAILS.TXT" @("Unique ID: $id", "Remount count: $count")
-    }
-    function global:Get-Volume {
-        foreach ($letter in $global:boards.Keys) {
-            [pscustomobject]@{DriveLetter = $letter; FileSystemLabel = $global:label}
-        }
-    }
-    function global:Copy-Item($LiteralPath, $Destination, [switch]$Force) {
-        $letter = $Destination.Split(':')[0]
-        $global:written = Get-Content -LiteralPath $LiteralPath
-        if ($global:reason -eq 'stuck') { return }
-        Set-Details $letter $global:boards[$letter] 1
-        if ($global:reason) { Set-Content "${letter}:\FAIL.TXT" $global:reason }
-        if ($global:broken) { throw 'device lost' }
-    }
-    $number = 0
-    function Test-Flash($name, $boards, $label = 'MICROBIT', $reason, $broken) {
-        $global:boards = $boards; $global:label = $label; $global:reason = $reason; $global:broken = $broken
-        $global:written = 'nothing'
-        foreach ($letter in $boards.Keys) {
-            $script:number++
-            $root = Join-Path $base "drive$script:number"
-            $null = New-Item -ItemType Directory $root
-            if (Get-PSDrive $letter -ErrorAction SilentlyContinue) { Remove-PSDrive $letter -Scope Global }
-            $null = New-PSDrive $letter FileSystem $root -Scope Global
-            Set-Details $letter $boards[$letter] 0
-        }
-        $null = & 'HELPER' -V1Hex (Join-Path $base 'v1.hex') -V2Hex (Join-Path $base 'v2.hex') -TimeoutSeconds 1
-        "$name $LASTEXITCODE $global:written"
-    }
+        lines, errors = self.run_windows_flash(r"""
     Test-Flash 'v1' @{jtTestA = '9901000012345'}
     Test-Flash 'v2' @{jtTestA = '9904000012345'}
     Test-Flash 'copy-error' @{jtTestA = '9904000012345'} -broken yes
@@ -659,24 +675,143 @@ try {
     Test-Flash 'two' @{jtTestA = '9904000012345'; jtTestB = '9901000012345'}
     Test-Flash 'unknown' @{jtTestA = '1234000012345'}
     Test-Flash 'maintenance' @{jtTestA = '9904000012345'} -label MAINTENANCE
-}
+    Test-Flash 'both-v1' @{jtTestA = '9900000012345'} -v1 both -v2 both
+    Test-Flash 'both-v2' @{jtTestA = '9906000012345'} -v1 both -v2 both
+    Test-Flash 'only-v2-v1' @{jtTestA = '9901000012345'} -v1 v2 -v2 v2
+    Test-Flash 'only-v2-v2' @{jtTestA = '9904000012345'} -v1 v2 -v2 v2
+    Test-Flash 'only-v1-v2' @{jtTestA = '9904000012345'} -v1 v1 -v2 v1
+    Test-Flash 'small-v2' @{jtTestA = '9904000012345'} -v1 both -v2 v1
+    Test-Flash 'broken-hex' @{jtTestA = '9904000012345'} -v1 cut -v2 cut
+""")
+        self.assertEqual([line for line in lines if not line.startswith(("Writing", "The program"))], [
+            "v1 0 v1", "v2 0 v2", "copy-error 0 v2", "refused 1 v2", "stuck 1 v2", "none 1 nothing",
+            "two 1 nothing", "unknown 1 nothing", "maintenance 1 nothing", "both-v1 0 both", "both-v2 0 both",
+            "only-v2-v1 1 nothing", "only-v2-v2 0 v2", "only-v1-v2 1 nothing", "small-v2 0 v1", "broken-hex 1 nothing",
+        ], errors)
+        for message in ("The transfer timed out.", "did not finish", "No micro:bit was found",
+                        "2 micro:bits are connected", "Unknown micro:bit version: 1234", "maintenance mode",
+                        "only for the micro:bit V2, but a V1", "only for the micro:bit V1, but a V2",
+                        "not a complete hex file"):
+            self.assertIn(message, errors)
+
+    @unittest.skipUnless(
+        shutil.which("powershell.exe") and shutil.which("wslpath"),
+        "Windows PowerShell and wslpath are required",
+    )
+    def test_windows_flash_repeats_with_the_next_micro_bit(self):
+        # Each pause changes what is connected: the drives, and the USB devices left without a drive.
+        lines, errors = self.run_windows_flash(r"""
+    $a = @{jtTestA = '9901000012345'}; $b = @{jtTestB = '9904000012345'}; $bad = 'The transfer timed out.'
+    $global:steps = @(
+        @{boards = $a}, @{boards = $a}, @{boards = @{}; usb = '9901000012345'}, @{boards = @{}},
+        # The second writing succeeds.
+        @{boards = $b; reason = $bad}, @{boards = $b}, @{boards = @{}},
+        # The second writing fails too.
+        @{boards = $b; reason = $bad}, @{boards = $b; reason = $bad}, @{boards = @{}},
+        # Pulled out after the failure.
+        @{boards = $b; reason = $bad}, @{boards = @{}},
+        @{boards = $b}, @{boards = @{}},
+        @{boards = @{jtTestA = '9901000012345'; jtTestB = '9904000012345'}}, @{boards = @{}}, @{boards = $a}
+    )
+    function global:Start-Sleep {
+        $global:step++
+        if ($global:step -gt $global:steps.Count) { throw 'the end' }
+        $now = $global:steps[$global:step - 1]
+        $global:boards = $now.boards; $global:usb = $now.usb; $global:reason = $now.reason
+    }
+    $global:step = 0
+    foreach ($letter in 'jtTestA', 'jtTestB') { Add-Drive $letter '9901000012345' }
+    Microsoft.PowerShell.Management\Set-Content 'jtTestB:\DETAILS.TXT' @('Unique ID: 9904000012345', 'Remount count: 0')
+    $global:boards = @{}; $global:label = 'MICROBIT'; $global:counting = $true
+    try { & 'HELPER' -V1Hex (Join-Path $base 'v1.hex') -V2Hex (Join-Path $base 'v2.hex') -Repeat -TimeoutSeconds 1 }
+    catch { "$_" }
+""")
+        connect = "Connect the next micro:bit. Press Ctrl+C to finish."
+        again = "The writing failed: The transfer timed out. Writing once more."
+        failed = ("Failed: The micro:bit refused the hex: The transfer timed out. "
+                  "Close the tabs of MakeCode, connect it directly, not through a USB hub, and try again.")
+        self.assertEqual(lines, [
+            connect,
+            "#writing V1", "Writing to the micro:bit V1 on jtTestA:\\", "The program was written to the micro:bit V1.",
+            "#total 1 0", "Disconnect this micro:bit.", connect,
+            "#writing V2", "Writing to the micro:bit V2 on jtTestB:\\", again,
+            "#writing V2", "Writing to the micro:bit V2 on jtTestB:\\", "The program was written to the micro:bit V2.",
+            "#total 2 0", "Disconnect this micro:bit.", connect,
+            "#writing V2", "Writing to the micro:bit V2 on jtTestB:\\", again,
+            "#writing V2", "Writing to the micro:bit V2 on jtTestB:\\", failed,
+            "#total 1 1", "Disconnect this micro:bit.", connect,
+            "#writing V2", "Writing to the micro:bit V2 on jtTestB:\\", failed, "#total 1 1", connect,
+            # The same one again, which counts once.
+            "#writing V2", "Writing to the micro:bit V2 on jtTestB:\\", "The program was written to the micro:bit V2.",
+            "#total 2 0", "Disconnect this micro:bit.", connect,
+            "2 micro:bits are connected. Leave only the one to write to.", connect,
+            "#writing V1", "Writing to the micro:bit V1 on jtTestA:\\", "The program was written to the micro:bit V1.",
+            "#total 2 0", "Disconnect this micro:bit.", "the end",
+        ], errors)
+
+    def run_windows_flash(self, calls):
+        """Run windows-flash.ps1 in Windows PowerShell with the commands of a test."""
+        # Replace the drives of the micro:bits with folders, and the copy with one that remounts the drive.
+        script = r"""
+$ErrorActionPreference = 'Stop'
+$base = Join-Path ([IO.Path]::GetTempPath()) ('jtbricktiles flash ' + [guid]::NewGuid())
+$null = New-Item -ItemType Directory $base
+try {
+    # Small hex files: the V2 has more memory, and a hex for both has records of the type 0A.
+    $end = ':00000001FF'
+    Set-Content (Join-Path $base 'v1.hex') ':020000040003F7', ':0400000001020304F2', ':020000041000EA', $end
+    Set-Content (Join-Path $base 'v2.hex') ':020000040007F3', ':0400000001020304F2', $end
+    Set-Content (Join-Path $base 'both.hex') ':020000040000FA', ':0400000A9900C0DEBB', ':020000040007F3', $end
+    Set-Content (Join-Path $base 'cut.hex') ':020000040000FA', ':0400000001020304F2'
+    function global:Set-Details($letter, $id, $count) {
+        Microsoft.PowerShell.Management\Set-Content "${letter}:\DETAILS.TXT" @("Unique ID: $id", "Remount count: $count")
+    }
+    function global:Get-PnpDevice($InstanceId, $ErrorAction) {
+        if ($InstanceId -eq "USB\VID_0D28&PID_0204\$global:usb") { [pscustomobject]@{Status = 'OK'} }
+    }
+    function global:Get-Volume {
+        foreach ($letter in $global:boards.Keys) {
+            [pscustomobject]@{DriveLetter = $letter; FileSystemLabel = $global:label}
+        }
+    }
+    function global:Copy-Item($LiteralPath, $Destination, [switch]$Force) {
+        $letter = $Destination.Split(':')[0]
+        $global:written = [IO.Path]::GetFileNameWithoutExtension($LiteralPath)
+        if ($global:reason -eq 'stuck') { return }
+        $global:count++
+        Set-Details $letter $global:boards[$letter] $global:count
+        Remove-Item "${letter}:\FAIL.TXT" -ErrorAction SilentlyContinue
+        if ($global:reason) { Set-Content "${letter}:\FAIL.TXT" $global:reason }
+        if ($global:broken) { throw 'device lost' }
+    }
+    $number = 0
+    function Add-Drive($letter, $id) {
+        $script:number++
+        $root = Join-Path $base "drive$script:number"
+        $null = New-Item -ItemType Directory $root
+        if (Get-PSDrive $letter -ErrorAction SilentlyContinue) { Remove-PSDrive $letter -Scope Global }
+        $null = New-PSDrive $letter FileSystem $root -Scope Global
+        Set-Details $letter $id 0
+    }
+    function Test-Flash($name, $boards, $label = 'MICROBIT', $reason, $broken, $v1 = 'v1', $v2 = 'v2') {
+        $global:boards = $boards; $global:label = $label; $global:reason = $reason; $global:broken = $broken
+        $global:written = 'nothing'
+        foreach ($letter in $boards.Keys) { Add-Drive $letter $boards[$letter] }
+        $null = & 'HELPER' -V1Hex (Join-Path $base "$v1.hex") -V2Hex (Join-Path $base "$v2.hex") -ReadySeconds 0 -TimeoutSeconds 1
+        "$name $LASTEXITCODE $global:written"
+    }
+CALLS}
 finally { Remove-Item -LiteralPath $base -Recurse -Force }
 """
         helper = subprocess.check_output(
             ["wslpath", "-w", str(ROOT / "scripts/windows-flash.ps1")], text=True).strip()
         encoded = base64.b64encode(("$ProgressPreference = 'SilentlyContinue'\n" +
-                                    script.replace("HELPER", helper)).encode("utf-16-le")).decode()
+                                    script.replace("CALLS", calls).replace("HELPER", helper)).encode("utf-16-le")).decode()
         result = subprocess.run(
             ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
             capture_output=True, text=True, errors="replace", timeout=60,
         )
-        self.assertEqual([line.strip() for line in result.stdout.splitlines()], [
-            "v1 0 v1", "v2 0 v2", "copy-error 0 v2", "refused 1 v2", "stuck 1 v2", "none 1 nothing",
-            "two 1 nothing", "unknown 1 nothing", "maintenance 1 nothing",
-        ], result.stderr)
-        for message in ("The transfer timed out.", "did not finish", "No micro:bit was found",
-                        "2 micro:bits are connected", "Unknown micro:bit version: 1234", "maintenance mode"):
-            self.assertIn(message, result.stderr)
+        return [line.strip() for line in result.stdout.splitlines()], result.stderr
 
     def test_start_s3h_does_not_build_and_port_conflicts_abort(self):
         s3h = self.desktop.parent / "s3h"

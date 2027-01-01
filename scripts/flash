@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Write a micro:bit program to the micro:bit connected by USB.
+# Write a program to the micro:bit connected by USB, or to many of them one after another.
 addon_name="jtBrickTiles"
 addon_dir="$ETROBO_ADDON/$addon_name"
 ver="$(git -C "$addon_dir" log -1 --date=short --format="%cd.%h" -- scripts/flash)"
-usage="usage: jtBrickTiles flash [uart|gatt]"
+usage="usage: jtBrickTiles flash [uart|gatt|<hex file> [<hex file for the V2>]] [--repeat]"
 
 if [ "$1" == "--help" ] || [ "$1" == "usage" ]; then
     echo "$usage"
@@ -12,8 +12,23 @@ elif [ "$1" == "--version" ] || [ "$1" == "version" ] || [ "$1" == "ver" ]; then
     echo "Ver.$ver"
     exit 0
 fi
-program="${1:-uart}"
-if [ "$#" -gt 1 ] || { [ "$program" != "uart" ] && [ "$program" != "gatt" ]; }; then
+
+# Take one of the programs of jtBrickTiles, or one hex file, or those for the V1 and the V2.
+unset repeat program invalid
+hexes=()
+for argument in "$@"; do
+    case "$argument" in
+        --repeat) repeat="repeat" ;;
+        uart|gatt)
+            if [ -n "$program" ]; then invalid="invalid"; fi
+            program="$argument"
+            ;;
+        -*) invalid="invalid" ;;
+        *.hex|*.HEX) hexes+=("$argument") ;;
+        *) invalid="invalid" ;;
+    esac
+done
+if [ -n "$invalid" ] || [ "${#hexes[@]}" -gt 2 ] || { [ -n "$program" ] && [ "${#hexes[@]}" -gt 0 ]; }; then
     echo "Error: Invalid flash arguments: $*. $usage" >&2
     exit 1
 fi
@@ -30,35 +45,79 @@ if [ "$(command -v powershell.exe)" == "" ] || [ "$(command -v wslpath)" == "" ]
     exit 1
 fi
 
-# Do not read the hex files while they are being made or updated.
-. "$addon_dir/scripts/operation-locks.sh"
-lock_target pxt || exit 1
+if [ "${#hexes[@]}" -eq 0 ]; then
+    # Do not read the hex files of jtBrickTiles while they are being made or updated.
+    . "$addon_dir/scripts/operation-locks.sh"
+    lock_target pxt || exit 1
+    program="${program:-uart}"
+    folder="$addon_dir/repos/pxt-jtbricktiles/microbit/jtbricktiles-$program"
+    hexes=("$folder/jtbricktiles-$program-v1.hex" "$folder/jtbricktiles-$program-v2.hex")
+fi
 
-# Write one of two hex files, for the V1 and the V2, to the connected micro:bit.
-flash_hex() {
-    local helper hex path windows_paths=()
-    helper="$addon_dir/scripts/windows-flash.ps1"
-    for hex in "$1" "$2"; do
-        if [ ! -s "$hex" ]; then
-            echo "Error: micro:bit program file is missing: $hex" >&2
+# Check the files and convert their paths for Windows, which cannot follow the repos link.
+windows_paths=()
+for path in "$addon_dir/scripts/windows-flash.ps1" "${hexes[@]}"; do
+    if [ ! -s "$path" ]; then
+        echo "Error: File is missing or empty: $path" >&2
+        if [ -n "$program" ]; then
             echo "Run jtBrickTiles repos pull pxt, or jtBrickTiles install if the repository is missing." >&2
-            return 1
         fi
+        exit 1
+    fi
+    if ! path="$(realpath -e -- "$path")" || ! path="$(wslpath -w "$path")" || [ -z "$path" ]; then
+        echo "Error: Could not convert the paths for Windows." >&2
+        exit 1
+    fi
+    windows_paths+=("$path")
+done
+# One file is for both versions.
+command=(powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${windows_paths[0]}"
+    -V1Hex "${windows_paths[1]}" -V2Hex "${windows_paths[2]:-${windows_paths[1]}}")
+
+if [ "${#hexes[@]}" -eq 1 ]; then echo "Hex file: $(basename -- "${hexes[0]}")"
+else echo "Hex files: $(basename -- "${hexes[0]}") (V1), $(basename -- "${hexes[1]}") (V2)"; fi
+
+if [ -z "$repeat" ]; then
+    if ! "${command[@]}"; then
+        echo "Error: The program was not written." >&2
+        exit 1
+    fi
+    exit 0
+fi
+
+# Show what PowerShell tells, and the numbers at the end. Ctrl+C ends PowerShell at once, so it cannot tell them.
+show_progress() {
+    local line written=0 failed=0
+    unset writing
+    while IFS= read -r line; do
+        line="${line%$'\r'}"
+        case "$line" in
+            "#writing "*) writing="${line#\#writing }" ;;
+            "#total "*)
+                read -r _ written failed <<< "$line"
+                unset writing
+                echo "Written: $written, failed: $failed"
+                ;;
+            *) printf '%s\n' "$line" ;;
+        esac
     done
-    for path in "$helper" "$1" "$2"; do
-        # Windows cannot follow the repos link, so pass the real path.
-        if ! path="$(realpath -e -- "$path")" || ! path="$(wslpath -w "$path")" || [ -z "$path" ]; then
-            echo "Error: Could not convert the paths for Windows." >&2
-            return 1
-        fi
-        windows_paths+=("$path")
-    done
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${windows_paths[0]}" \
-        -V1Hex "${windows_paths[1]}" -V2Hex "${windows_paths[2]}"
+    echo
+    if [ -n "$writing" ]; then
+        echo "Warning: Stopped while writing to a micro:bit $writing. Write to it again before using it." >&2
+    fi
+    echo "Finished. Written: $written, failed: $failed"
+    [ "$failed" -eq 0 ] && [ -z "$writing" ]
 }
 
-folder="$addon_dir/repos/pxt-jtbricktiles/microbit/jtbricktiles-$program"
-if ! flash_hex "$folder/jtbricktiles-$program-v1.hex" "$folder/jtbricktiles-$program-v2.hex"; then
-    echo "Error: The program was not written." >&2
+echo "The program on every micro:bit that you connect will be replaced. Connect them one at a time, not through a USB hub."
+echo "Close the tabs of MakeCode first. They connect to a new micro:bit by themselves, which disturbs the writing."
+# Ctrl+C is the way to finish: PowerShell ends, and the rest goes on to show the numbers.
+unset finished
+trap 'finished="finished"' INT
+"${command[@]}" -Repeat | { trap '' INT; show_progress; }
+result=("${PIPESTATUS[@]}")
+if [ -z "$finished" ]; then
+    echo "Error: The writing stopped unexpectedly (exit code ${result[0]})." >&2
     exit 1
 fi
+exit "${result[1]}"

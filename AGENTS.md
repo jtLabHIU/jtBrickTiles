@@ -18,7 +18,7 @@
 - `scripts/build` はeditor、s3h、Desktop、配布物、micro:bitのプログラムのhexを対象にビルドします。
 - `scripts/build-editor.sh` はGUIと指定された関連workspaceをビルドし、必要に応じてDesktopにリンクします。
 - `scripts/assemble-dist.sh` は、s3hが作ったjtS3Hのパッケージに、Desktopとmicro:bitのプログラムを加えて、配布フォルダー `repos/jtBrickTiles-win32-x64` を作ります。
-- `scripts/flash` は、USBでつないだmicro:bitに、micro:bitのプログラムのhexを書き込みます。
+- `scripts/flash` は、USBでつないだmicro:bitに、micro:bitのプログラムや、指定したhexを書き込みます。
 - `scripts/start` はeditor、s3h、Desktopを対象に開発用の実行を開始します。
 - `scripts/repos` はscratch-editor、scratch-desktop、s3h、pxt-jtbricktilesとjtBrickTiles自体を、それぞれの追跡先とfast-forwardだけでpull・pushします。クローン先の切り替え（`switch`）と、使っていないクローン先の削除（`delete`）も行います。
 - `scripts/operation-locks.sh` は対象ごとの同時実行を制限します。
@@ -214,7 +214,7 @@ jtBrickTiles build dist
 
 # micro:bitのプログラムのhexを作る・USBでつないだmicro:bitに書き込む
 jtBrickTiles build microbit [uart|gatt]
-jtBrickTiles flash [uart|gatt]
+jtBrickTiles flash [uart|gatt|<hex> [<V2用のhex>]] [--repeat]
 
 # editor、s3h、Desktopの起動
 jtBrickTiles start [editor] [--rebuild|--refresh]

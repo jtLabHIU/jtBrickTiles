@@ -23,6 +23,12 @@ jobs:
           ref: jtBrickTiles
           path: scratch-editor
 
+      - name: Get the micro:bit programs
+        uses: actions/checkout@v7
+        with:
+          repository: jtLabHIU/pxt-jtbricktiles
+          path: pxt-jtbricktiles
+
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
@@ -55,6 +61,11 @@ jobs:
         run: |
           cp -r pages site
           sed -i "s/EDITOR_COMMIT/$(git -C scratch-editor rev-parse HEAD)/g" site/index.html
+          sed -i "s/MICROBIT_COMMIT/$(git -C pxt-jtbricktiles rev-parse HEAD)/g" site/index.html
+          mkdir site/microbit
+          (cd pxt-jtbricktiles/microbit/jtbricktiles-uart &&
+            cp -r jtbricktiles-uart-v1.hex jtbricktiles-uart-v2.hex THIRD_PARTY_NOTICES.md licenses "$GITHUB_WORKSPACE/site/microbit/")
+          cp pxt-jtbricktiles/LICENSE site/microbit/
           cp -r scratch-editor/packages/scratch-gui/build site/editor
           cd site/editor
           rm -f standalone.html blocks-only.html compatibility-testing.html site-maintenance.html player.html
