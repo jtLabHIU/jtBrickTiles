@@ -320,12 +320,17 @@ Give a hex file to write your own program, such as one downloaded from MakeCode,
 files, for the V1 and the V2. A single file that does not run on the connected micro:bit
 is not written.
 
-With `--repeat`, `flash` goes on with the next micro:bit as soon as you connect it, so
-you can prepare many of them, V1 and V2 mixed, without typing anything. It replaces the
+With `--repeat`, `flash` goes on with the next micro:bit when you connect it, so you
+can prepare many of them, V1 and V2 mixed, without typing anything. It replaces the
 program on every micro:bit you connect. Connect them one at a time; one that stays
-connected is not written again. Connect a failed one again to retry. Press Ctrl+C to
-finish; the numbers of written and failed micro:bits are shown. If you press it during
-a writing, write to that micro:bit again before using it.
+connected is not written again. If the micro:bit reports a failure, `flash` writes once
+more by itself; if that fails too, connect it again to retry. Press Ctrl+C to finish;
+the numbers of written and failed micro:bits are shown. If you press it during a
+writing, write to that micro:bit again before using it.
+
+Close the tabs of MakeCode before writing. They connect to a micro:bit by themselves
+when you plug it in, and the writing may then fail with the number 510 or 517 on the
+LEDs.
 
 `start s3h` runs its source directly, without `build s3h`, and restarts it
 when `src`, `asset`, or `package.json` changes. Exiting s3h normally also

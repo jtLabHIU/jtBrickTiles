@@ -110,6 +110,7 @@ show_progress() {
 }
 
 echo "The program on every micro:bit that you connect will be replaced. Connect them one at a time, not through a USB hub."
+echo "Close the tabs of MakeCode first. They connect to a new micro:bit by themselves, which disturbs the writing."
 # Ctrl+C is the way to finish: PowerShell ends, and the rest goes on to show the numbers.
 unset finished
 trap 'finished="finished"' INT

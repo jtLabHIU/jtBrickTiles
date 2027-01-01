@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory = $true)][string]$V2Hex,
     [switch]$Repeat,
     [int]$ReadySeconds = 5,
+    [int]$SettleSeconds = 3,
     [int]$TimeoutSeconds = 90
 )
 
@@ -47,8 +48,9 @@ function Get-HexVersions([string]$Path) {
     return 'V1'
 }
 
-# Write to a micro:bit and return its version. A failure is thrown.
+# Write to a micro:bit and return its version. A failure is thrown; $refusal is the reason that the micro:bit gave.
 function Write-Microbit($Microbit) {
+    $script:refusal = $null
     if ($Microbit.Label -like 'MAINTENANCE*') {
         throw 'The micro:bit is in maintenance mode. Reconnect it without pressing the reset button.'
     }
@@ -77,8 +79,8 @@ function Write-Microbit($Microbit) {
         if ($now.Count -eq 1 -and ($null -eq $Microbit.Remounts -or $now[0].Remounts -ne $Microbit.Remounts)) {
             $failure = "$($now[0].Root)FAIL.TXT"
             if (Test-Path -LiteralPath $failure) {
-                $reason = (Get-Content -LiteralPath $failure) -join ' '
-                throw "The micro:bit refused the hex: $reason Connect it directly, not through a USB hub, and try again."
+                $script:refusal = (Get-Content -LiteralPath $failure) -join ' '
+                throw "The micro:bit refused the hex: $refusal Close the tabs of MakeCode, connect it directly, not through a USB hub, and try again."
             }
             if ($null -eq $Microbit.Remounts -and $copyError) { break }
             return $version
@@ -96,6 +98,13 @@ function Test-Connected([string]$Id) {
     if (@(Get-Microbits | Where-Object { $_.Id -eq $Id }).Count -gt 0) { return $true }
     $device = Get-PnpDevice -InstanceId "USB\VID_0D28&PID_0204\$Id" -ErrorAction SilentlyContinue
     return [bool]($device | Where-Object { $_.Status -eq 'OK' })
+}
+
+# Wait a little and return the micro:bit if it is still the only one.
+function Get-SettledMicrobit([string]$Id) {
+    Start-Sleep -Seconds $SettleSeconds
+    $now = @(Get-Microbits)
+    if ($now.Count -eq 1 -and $now[0].Id -eq $Id) { return $now[0] }
 }
 
 # Check the files before asking for a micro:bit.
@@ -142,7 +151,14 @@ while ($true) {
     $told = $null
     $id = $microbits[0].Id
     try {
-        $version = Write-Microbit $microbits[0]
+        try { $version = Write-Microbit $microbits[0] }
+        catch {
+            # A tab of MakeCode connects to a new micro:bit by itself, which disturbs the writing, but not a second one.
+            $microbit = if ($refusal) { Get-SettledMicrobit $id }
+            if (-not $microbit) { throw }
+            [Console]::WriteLine("The writing failed: $refusal Writing once more.")
+            $version = Write-Microbit $microbit
+        }
         $results[$id] = 'written'
         [Console]::WriteLine("The program was written to the micro:bit $version.")
     }

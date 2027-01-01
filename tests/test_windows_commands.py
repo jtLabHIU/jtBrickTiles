@@ -650,6 +650,7 @@ class WindowsCommandsTests(unittest.TestCase):
             self.assertEqual(process.returncode, status, output)
             self.assertIn(expected, output)
             self.assertIn("will be replaced", output)
+            self.assertIn("Close the tabs of MakeCode first", output)
             self.assertNotIn("#", output)
         call = (self.root / "calls").read_text().splitlines()[-1]
         self.assertIn("jtbricktiles-uart-v1.hex", call)
@@ -700,10 +701,15 @@ class WindowsCommandsTests(unittest.TestCase):
     def test_windows_flash_repeats_with_the_next_micro_bit(self):
         # Each pause changes what is connected: the drives, and the USB devices left without a drive.
         lines, errors = self.run_windows_flash(r"""
-    $a = @{jtTestA = '9901000012345'}; $b = @{jtTestB = '9904000012345'}
+    $a = @{jtTestA = '9901000012345'}; $b = @{jtTestB = '9904000012345'}; $bad = 'The transfer timed out.'
     $global:steps = @(
         @{boards = $a}, @{boards = $a}, @{boards = @{}; usb = '9901000012345'}, @{boards = @{}},
-        @{boards = $b; reason = 'The transfer timed out.'}, @{boards = @{}},
+        # The second writing succeeds.
+        @{boards = $b; reason = $bad}, @{boards = $b}, @{boards = @{}},
+        # The second writing fails too.
+        @{boards = $b; reason = $bad}, @{boards = $b; reason = $bad}, @{boards = @{}},
+        # Pulled out after the failure.
+        @{boards = $b; reason = $bad}, @{boards = @{}},
         @{boards = $b}, @{boards = @{}},
         @{boards = @{jtTestA = '9901000012345'; jtTestB = '9904000012345'}}, @{boards = @{}}, @{boards = $a}
     )
@@ -721,14 +727,20 @@ class WindowsCommandsTests(unittest.TestCase):
     catch { "$_" }
 """)
         connect = "Connect the next micro:bit. Press Ctrl+C to finish."
+        again = "The writing failed: The transfer timed out. Writing once more."
+        failed = ("Failed: The micro:bit refused the hex: The transfer timed out. "
+                  "Close the tabs of MakeCode, connect it directly, not through a USB hub, and try again.")
         self.assertEqual(lines, [
             connect,
             "#writing V1", "Writing to the micro:bit V1 on jtTestA:\\", "The program was written to the micro:bit V1.",
             "#total 1 0", "Disconnect this micro:bit.", connect,
-            "#writing V2", "Writing to the micro:bit V2 on jtTestB:\\",
-            "Failed: The micro:bit refused the hex: The transfer timed out. "
-            "Connect it directly, not through a USB hub, and try again.",
+            "#writing V2", "Writing to the micro:bit V2 on jtTestB:\\", again,
+            "#writing V2", "Writing to the micro:bit V2 on jtTestB:\\", "The program was written to the micro:bit V2.",
+            "#total 2 0", "Disconnect this micro:bit.", connect,
+            "#writing V2", "Writing to the micro:bit V2 on jtTestB:\\", again,
+            "#writing V2", "Writing to the micro:bit V2 on jtTestB:\\", failed,
             "#total 1 1", "Disconnect this micro:bit.", connect,
+            "#writing V2", "Writing to the micro:bit V2 on jtTestB:\\", failed, "#total 1 1", connect,
             # The same one again, which counts once.
             "#writing V2", "Writing to the micro:bit V2 on jtTestB:\\", "The program was written to the micro:bit V2.",
             "#total 2 0", "Disconnect this micro:bit.", connect,
