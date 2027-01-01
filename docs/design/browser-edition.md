@@ -1,7 +1,8 @@
 # ブラウザ版（ヘルパーなし）と公開ページ
 
 jtS3Hを使わずに、ブラウザだけで動くeditorについて決めたことです。時期を書いていないものは、2026-12-24に決めました。
-Web Bluetoothは [#16](https://github.com/jtLabHIU/jtBrickTiles/issues/16) で行います。
+Web Bluetoothの経緯は [#17](https://github.com/jtLabHIU/jtBrickTiles/issues/17) と
+[scratch-editorのPR #2](https://github.com/jtLabHIU/scratch-editor/pull/2) にあります。
 
 ## 位置づけ
 
@@ -13,7 +14,7 @@ Web Bluetoothは [#16](https://github.com/jtLabHIU/jtBrickTiles/issues/16) で�
 | 接続元の確認 | 必要 | 不要（ブラウザと手元のデバイスだけ） |
 | 主な制約条件 | 任意のSSIDへの接続、httpのページ、Local Network Access | Chrome、Web Bluetooth・Web Serialの許可、公開サーバーへのアクセス |
 
-- micro:bitは、ヘルパーなしで動かします。今のプログラムはペアリング不要のため、Web BluetoothでGATT版・UART版ともつながる見込みです。
+- micro:bitは、ヘルパーなしで動かします。UART版は、Web SerialとWeb Bluetoothのどちらでもつながります。
 - Tello（UDP）、PC間のMesh、Wi-Fiの切り替えはブラウザだけではできないため、s3hが担います。
 
 ## 使うための条件
@@ -30,13 +31,12 @@ Web Bluetoothは [#16](https://github.com/jtLabHIU/jtBrickTiles/issues/16) で�
 - s3h経由の経路も残します。Scratch Desktop（Electron）でWeb Bluetoothを使うには、scratch-desktopの変更が要るためです。
 - 共通の部分と、差し替えられる経路（`Portal`）に分けます。共通の部分は次を持ちます。
   - UARTの行の扱い（番号、返答との対応付け、分割、長さの上限、タイムアウト）
-  - 1台に1本の順番待ちのキュー。命令の順番、V1の命令の間隔（30ミリ秒）、Web Bluetoothの1度に1つのGATT操作を、同じ仕組みで扱うため
-  - 特性の一覧と、通知を受けるかどうかの方針
+  - 1台に1本の順番待ちのキュー。命令の順番と、V1の命令の間隔（30ミリ秒）を、同じ仕組みで扱うため
 - バージョン3では、s3hの今の要求をそのまま使い、s3hは変更しません。
-- 進める順番は、共通の部分（済み）、Web Serial（済み）、Web BluetoothのUART版、GATT版です。
+- 共通の部分、Web Serial、Web BluetoothのUART版は済んでいます。GATT版の扱いは [#30](https://github.com/jtLabHIU/jtBrickTiles/issues/30) にあります。
 - テストは `navigator.serial`・`navigator.bluetooth` の模擬を作ってVMのテストで行い、最後に実機で確かめます。
-- 接続のたびに、ブラウザの選択画面でmicro:bitを選ぶ必要があることは受け入れます。Web Bluetoothでは名前の先頭（`BBC micro:bit`）で絞り込め、
-  一覧に5文字の名前が出るので見分けられます。
+- ブラウザの選択画面でmicro:bitを選ぶ必要があることは受け入れます。Web Bluetoothでは、ページを開くたびに選びます。つなぎ方の詳細は
+  [microbit-uart.md](microbit-uart.md) の「Bluetoothでの接続」と「USBでの接続」にあります。
 
 ## GitHub Pagesでの配信
 
@@ -51,7 +51,7 @@ Web Bluetoothは [#16](https://github.com/jtLabHIU/jtBrickTiles/issues/16) で�
 - 容量は約77MBで、Pagesの上限（1GB）に収まります。見本のページとソースマップは除いています。
 - `github.io` を開けないネットワークのために、独自ドメインから公開ページを中継しています。独立の注記とソースへのリンクが見えるよう、最初のページから中継します。
 
-editorの画面の注記は [#13](https://github.com/jtLabHIU/jtBrickTiles/issues/13)、名前とロゴは [naming.md](naming.md) にあります。
+editorの画面の注記、名前、ロゴについて決めたことは、[naming.md](naming.md) にあります。
 
 ## まだ決めていないこと
 
