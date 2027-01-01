@@ -22,9 +22,9 @@ description: micro:bitの実機確認の手順。micro:bitのプログラム（U
 3. ユーザーに、確かめるmicro:bitを1台だけ、USBハブを通さずにつないでもらう。
 4. 書き込む。入っているプログラムを確かめられないため、毎回書き込んでから始める。V1かV2かは自動で見分ける。どちらも約20秒かかる。
    ```sh
-   jtBrickTiles flash [uart|gatt]
+   jtBrickTiles flash [uart|gatt|<hexのパス>]
    ```
-   リポジトリにない試験用のhexは、このコマンドでは書き込めない。
+   何台にも同じものを書き込むときは、ユーザーのターミナルで `--repeat` を付けて実行してもらうと、つなぎ替えるだけで済む。
 5. 確認のスクリプトを実行する。名前は、micro:bitの5文字の名前。合格なら `PASSED` を出し、終了コードは0になる。
    ```sh
    bash tests/device/microbit-probe.sh uart <名前> [秒数]   # 命令一式のあと、値を読み続ける（既定60秒）

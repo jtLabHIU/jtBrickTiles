@@ -249,7 +249,7 @@ jtBrickTiles build desktop [--refresh]
 jtBrickTiles build s3h
 jtBrickTiles build dist
 jtBrickTiles build microbit [uart|gatt]
-jtBrickTiles flash [uart|gatt]
+jtBrickTiles flash [uart|gatt|<hex file> [<hex file for the V2>]] [--repeat]
 jtBrickTiles start [editor] [--rebuild|--refresh]
 jtBrickTiles start s3h
 jtBrickTiles start desktop
@@ -316,6 +316,16 @@ files in the repository, so check new ones on a V1 and a V2 first.
 connected by USB, replacing the program on it. It finds out whether it is a V1 or a V2
 and chooses the file. It stops without writing if no micro:bit or more than one is
 connected. Connect the micro:bit directly, because writing through a USB hub can fail.
+Give a hex file to write your own program, such as one downloaded from MakeCode, or two
+files, for the V1 and the V2. A single file that does not run on the connected micro:bit
+is not written.
+
+With `--repeat`, `flash` goes on with the next micro:bit as soon as you connect it, so
+you can prepare many of them, V1 and V2 mixed, without typing anything. It replaces the
+program on every micro:bit you connect. Connect them one at a time; one that stays
+connected is not written again. Connect a failed one again to retry. Press Ctrl+C to
+finish; the numbers of written and failed micro:bits are shown. If you press it during
+a writing, write to that micro:bit again before using it.
 
 `start s3h` runs its source directly, without `build s3h`, and restarts it
 when `src`, `asset`, or `package.json` changes. Exiting s3h normally also
