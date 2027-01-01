@@ -13,10 +13,11 @@
 
 ```sh
 bash tests/device/microbit-radio/microbit-radio.sh build check   # または message
-bash tests/device/microbit-radio/microbit-radio.sh flash check
+jtBrickTiles flash logs/microbit-radio-check.hex --repeat
 ```
 
-`flash` は、USBでつないだ1台に書き込みます。1台ずつつなぎ替えて、全台に書き込みます。もとのプログラムは消えます。
+`flash` を実行したら、1台ずつUSBでつなぎ替えて、全台に書き込みます。終わるときはCtrl+Cを押します。もとのプログラムは消えます。
+先にMakeCodeのタブを閉じます。
 
 ## 割合を測る
 

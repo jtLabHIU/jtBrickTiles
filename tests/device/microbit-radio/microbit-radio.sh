@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Build and write the programs of the radio check, and run the measurements. See README.md.
+# Build the programs of the radio check, and run the measurements. See README.md.
 folder="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 addon_dir="$(cd -- "$folder/../../.." && pwd -P)"
-usage="usage: microbit-radio.sh build|flash check|message
+usage="usage: microbit-radio.sh build check|message
        microbit-radio.sh find|compare|spacing|sweep [options]   (--help shows the options)"
 
 # Convert a path for Windows.
@@ -39,24 +39,12 @@ build_program() {
 }
 
 case "$1" in
-    build|flash)
+    build)
         if [ "$#" -ne 2 ] || { [ "$2" != "check" ] && [ "$2" != "message" ]; }; then
             echo "$usage" >&2
             exit 1
         fi
-        hex="$addon_dir/logs/microbit-radio-$2.hex"
-        if [ "$1" == "build" ]; then
-            build_program "$2" || exit 1
-            exit 0
-        fi
-        if [ ! -s "$hex" ]; then
-            echo "Error: $hex is missing. Run microbit-radio.sh build $2 first." >&2
-            exit 1
-        fi
-        helper="$(windows_path "$addon_dir/scripts/windows-flash.ps1")" || exit 1
-        hex="$(windows_path "$hex")" || exit 1
-        # The same hex works on both versions.
-        powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$helper" -V1Hex "$hex" -V2Hex "$hex"
+        build_program "$2" || exit 1
         ;;
     find|compare|spacing|sweep)
         bridge="$(windows_path "$folder/serial-bridge.ps1")" || exit 1
