@@ -26,14 +26,14 @@ Web Bluetoothの経緯は [#17](https://github.com/jtLabHIU/jtBrickTiles/issues/
 
 ## 拡張機能の作り
 
-- ヘルパーなし用の拡張機能は分けず、今の拡張機能（`scratch3_jtv2microbit`・`scratch3_jtmicrobituart`）の中で、通信の経路（s3h経由、Web Bluetooth、Web Serial）を切り替えます。
+- ヘルパーなし用の拡張機能は分けず、今の拡張機能（`scratch3_jtmicrobit`）の中で、通信の経路（s3h経由、Web Bluetooth、Web Serial）を切り替えます。
   拡張機能のIDが変わらないので作品の互換が保て、ブロックと教材も1組で済みます。
 - s3h経由の経路も残します。Scratch Desktop（Electron）でWeb Bluetoothを使うには、scratch-desktopの変更が要るためです。
 - 共通の部分と、差し替えられる経路（`Portal`）に分けます。共通の部分は次を持ちます。
   - UARTの行の扱い（番号、返答との対応付け、分割、長さの上限、タイムアウト）
   - 1台に1本の順番待ちのキュー。命令の順番と、V1の命令の間隔（30ミリ秒）を、同じ仕組みで扱うため
 - バージョン3では、s3hの今の要求をそのまま使い、s3hは変更しません。
-- 共通の部分、Web Serial、Web BluetoothのUART版は済んでいます。GATT版の扱いは [#30](https://github.com/jtLabHIU/jtBrickTiles/issues/30) にあります。
+- 共通の部分、Web Serial、Web BluetoothのUART版は済んでいます。GATT版は標準から外し、Web Bluetoothの経路は[ロードマップ](../roadmap.md)に戻しました（[理由](microbit-uart.md)）。
 - テストは `navigator.serial`・`navigator.bluetooth` の模擬を作ってVMのテストで行い、最後に実機で確かめます。
 - ブラウザの選択画面でmicro:bitを選ぶ必要があることは受け入れます。Web Bluetoothでは、ページを開くたびに選びます。つなぎ方の詳細は
   [microbit-uart.md](microbit-uart.md) の「Bluetoothでの接続」と「USBでの接続」にあります。

@@ -11,8 +11,8 @@ desktop_output="$addon_dir/repos/scratch-desktop/dist/win-unpacked"
 microbit_dir="$addon_dir/repos/pxt-jtbricktiles/microbit"
 package_dir="$addon_dir/repos/s3h/jtS3H-win32-x64"
 dist_dir="$addon_dir/repos/$addon_name-win32-x64"
-# The check program (jtbricktiles-gatt-check) is for development and is not shipped.
-programs="jtbricktiles-uart jtbricktiles-gatt"
+# The GATT program is not shipped, because the editor does not offer its extension.
+programs="jtbricktiles-uart"
 
 if [ "$#" -gt 1 ] || { [ "$#" == "1" ] && [ "$1" != "--check-start" ] && [ "$1" != "--check" ]; }; then
     echo "Error: usage: assemble-dist.sh [--check-start|--check]" >&2

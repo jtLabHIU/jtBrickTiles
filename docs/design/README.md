@@ -5,7 +5,7 @@
 | テーマ | ファイル |
 |---|---|
 | ブラウザ版（ヘルパーなし）と公開ページ | [browser-edition.md](browser-edition.md) |
-| micro:bit (UART) と、MakeCodeの拡張機能 | [microbit-uart.md](microbit-uart.md) |
+| micro:bit (jtUART) と、MakeCodeの拡張機能 | [microbit-uart.md](microbit-uart.md) |
 | 複数台のmicro:bitの無線 | [microbit-radio.md](microbit-radio.md) |
 | Chromebookからs3hを使う構成（バージョン4） | [chromebook-with-s3h.md](chromebook-with-s3h.md) |
 | s3hのログの保存と収集 | [s3h-logs.md](s3h-logs.md) |

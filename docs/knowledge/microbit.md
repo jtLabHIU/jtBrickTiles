@@ -5,7 +5,7 @@
 - 使う人にも関わる制約（V1のメモリー不足、コンパス、イベントのハットの数、1行の長さなど）：
   [UART版のREADME](https://github.com/jtLabHIU/pxt-jtbricktiles/blob/main/microbit/jtbricktiles-uart/README.md) と
   [GATT版のREADME](https://github.com/jtLabHIU/pxt-jtbricktiles/blob/main/microbit/jtbricktiles-gatt/README.md)
-- 決めたことと理由：[micro:bit (UART) と、MakeCodeの拡張機能](../design/microbit-uart.md)
+- 決めたことと理由：[micro:bit (jtUART) と、MakeCodeの拡張機能](../design/microbit-uart.md)
 - 実機での確認の手順と判定：[microbit-device-check](../../.claude/skills/microbit-device-check/SKILL.md)
 
 日付は確かめた日です。詳しい経緯は [records/archive/](../../records/archive/) の作業記録の、同じ日付のところにあります。
