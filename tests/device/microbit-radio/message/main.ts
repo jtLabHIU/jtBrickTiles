@@ -6,7 +6,7 @@ let number = 0
 
 radio.setGroup(1)
 radio.setFrequencyBand(7)
-radio.setTransmitPower(6)
+radio.setTransmitPower(7)
 jtBrickTiles.startUsb()
 basic.showString("M")
 

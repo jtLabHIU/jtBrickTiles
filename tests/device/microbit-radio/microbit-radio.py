@@ -247,11 +247,9 @@ def show(label, links):
           f"{result['received']}/{result['sent']}  in a row {result['missed']}  {strength}", flush=True)
 
 
-def measure(boards, layout, plan, rounds, band, step, settings):
-    """Run all conditions in turn, several times, and return the results."""
+def measure(boards, layout, plan, rounds, band, step, settings, results, problems):
+    """Run all conditions in turn, several times. Add to the results and problems, so that an error does not lose them."""
     count = max(board["group"] for board in layout)
-    results = []
-    problems = []
     run = random.randrange(256)
     for round_number in range(rounds):
         print(f"round {round_number + 1}/{rounds}", flush=True)
@@ -271,7 +269,6 @@ def measure(boards, layout, plan, rounds, band, step, settings):
                 continue
             show(condition["label"], links)
             results.append({"round": round_number + 1, **condition, "links": links})
-    return results, problems
 
 
 def parse(arguments):
@@ -286,7 +283,7 @@ def parse(arguments):
     parser.add_argument("--step", type=int, help="distance of the bands (default 8, or 5 for sweep)")
     parser.add_argument("--interval", type=int, default=80, help="shortest time between packets in ms (default 80)")
     parser.add_argument("--jitter", type=int, default=40, help="longest random time added to it in ms (default 40)")
-    parser.add_argument("--power", type=int, default=6, help="transmit power, 0 to 7 (default 6)")
+    parser.add_argument("--power", type=int, default=7, help="transmit power, 0 to 7 (default 7)")
     parser.add_argument("--length", type=int, default=18, help="bytes of a packet, 6 to 19 (default 18)")
     parser.add_argument("--output", type=Path, help="write the results to this JSON file")
     options = parser.parse_args(arguments)
@@ -315,8 +312,20 @@ def main(options, bridge):
     print("roles: " + ", ".join(name(board) + ("" if board["speed"] == 10 else f" x{board['speed'] / 10:g}")
                                 for board in layout), flush=True)
     settings = {key: getattr(options, key) for key in ("seconds", "interval", "jitter", "power", "length")}
-    results, problems = measure(boards, layout, options.plan, options.rounds, options.band, options.step, settings)
+    results, problems = [], []
+    try:
+        measure(boards, layout, options.plan, options.rounds, options.band, options.step, settings, results, problems)
+    except RadioError as error:
+        problems.append(str(error))
+        raise
+    finally:
+        # Keep what was measured, also after an error or Ctrl+C.
+        finish(options, layout, settings, results, problems)
+    return 0 if results and not problems else 1
 
+
+def finish(options, layout, settings, results, problems):
+    """Show the results, and write them to the file."""
     # Show all rounds together. "worst" is the sender with the lowest share.
     print("total")
     for label in sorted({result["label"] for result in results}):
@@ -328,8 +337,7 @@ def main(options, bridge):
                                               "results": results, "problems": problems}, indent=1) + "\n")
         print(f"wrote {options.output}")
     if problems:
-        print(f"{len(problems)} measurement(s) had a problem, see above")
-    return 0 if results and not problems else 1
+        print(f"{len(problems)} problem(s) in this run", flush=True)
 
 
 if __name__ == "__main__":
