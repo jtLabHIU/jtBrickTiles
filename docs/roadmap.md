@@ -11,7 +11,7 @@
 ヘルパー（jtS3H）を使わずに、ブラウザだけでmicro:bitを使えるようにします。MakeCodeの拡張機能、USB（Web Serial）での接続、GitHub Pagesでの公開は済んでいます。
 残りは、次の順に進めます。
 
-1. 複数台のmicro:bitの無線を実機で確かめる（[#15](https://github.com/jtLabHIU/jtBrickTiles/issues/15)）
+1. 30台（5台1組、6グループ）で、micro:bitの無線を確かめる（[#38](https://github.com/jtLabHIU/jtBrickTiles/issues/38)）
 2. ブラウザ版で、micro:bitをBluetoothで使えるようにする（[#16](https://github.com/jtLabHIU/jtBrickTiles/issues/16)）
 3. READMEと説明書を整える（[#19](https://github.com/jtLabHIU/jtBrickTiles/issues/19)）
 4. jtLabの拡張機能のESLintの指摘を直す（[#23](https://github.com/jtLabHIU/jtBrickTiles/issues/23)）
