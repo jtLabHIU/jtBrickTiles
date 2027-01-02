@@ -31,7 +31,7 @@
 - **`build microbit` を汎用にする**：MakeCodeの任意のプロジェクトのフォルダーを指定できるようにする
 - **etrobo環境のない利用者が、micro:bitに書き込めるようにする**：ターミナルを使わずに、editorやjtS3Hから書き込む方法を検討する
 - **Macでの回帰テスト**：ブラウザ版に関わるものを、Macでもテストできるようにする。jtS3Hに関わるものは、Macで通らなくてよい。
-  今の失敗の主な原因は `flock` がないことで、一時フォルダーのパスの違い（`/var` と `/private/var`）による失敗もある
+  今の失敗の主な原因は、Windows用の `start`・`install` のテストが `/proc` や `/etc/os-release` を使うことで、一時フォルダーのパスの違い（`/var` と `/private/var`）による失敗もある
 
 ### Tello・ネットワーク
 - **Tello SDK 3.0への対応**：RoboMaster TTで使える命令（`motoron`・`throwfly`・`reboot`、映像の設定、`EXT` など）、状態の `mpry`、`go`・`curve` の `m-1`・`m-2` を加える

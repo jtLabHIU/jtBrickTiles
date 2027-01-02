@@ -98,6 +98,23 @@ scratch-editor installation.
 In the activated shell, the lowercase command `jtbricktiles` is also available
 as an alias for `jtBrickTiles`.
 
+### On macOS
+
+On macOS (`ETROBO_OS=mac`), `jtBrickTiles install` prepares only what is needed to
+develop the editor. jtS3H and Desktop run on Windows, so their repositories are
+cloned without their dependencies.
+
+- Run it in a terminal of the etrobo environment. Everything is installed inside
+  BeerHall, the Homebrew sandbox of etrobo, and nothing into macOS itself.
+- Homebrew installs `flock`, `gh`, and `shellcheck` when they are missing. nvm is
+  installed in `.nvm` of BeerHall, with the Node.js version from
+  `scratch-editor/.nvmrc`. The log of Homebrew is `logs/install_homebrew.log`.
+- The repositories are cloned to `$ETROBO_USERPROFILE/jtBrickTilesRepos`, outside
+  BeerHall, unless another path is specified. Switching to another location later
+  is not supported yet.
+- `jtBrickTiles build`, `start`, and `flash` are not available yet. Run npm in
+  `repos/scratch-editor` after `jtBrickTiles activate`.
+
 ### When the environment is not ready
 
 The activated shell always opens. If something is not ready, activation explains

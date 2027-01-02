@@ -388,7 +388,7 @@ class ScriptValidationTests(unittest.TestCase):
 
     def test_activation_guides_without_installing(self):
         install = ["jtBrickTiles install", "jtBrickTiles activate"]
-        for os_name in ("linux", "win"):
+        for os_name in ("linux", "mac", "win"):
             with self.subTest(os=os_name), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary).resolve()
                 addon, activate = self.prepare_activation(root, os_name)
@@ -494,11 +494,11 @@ class ScriptValidationTests(unittest.TestCase):
             (root / "jtBrickTiles").mkdir()
             commands = root / "commands"
             commands.mkdir()
-            # Provide everything needed up to the lock except flock itself, as on macOS.
+            # Provide everything needed up to the lock except flock itself.
             for name in ("git", "realpath", "mkdir"):
                 (commands / name).symlink_to(shutil.which(name))
             environment = os.environ.copy()
-            environment.update(ETROBO_ADDON=str(root), ETROBO_OS="mac", PATH=str(commands))
+            environment.update(ETROBO_ADDON=str(root), ETROBO_OS="linux", PATH=str(commands))
             result = subprocess.run(
                 ["/bin/bash", str(ADDON_DIR / "scripts/install"), str(root / "repos")],
                 env=environment, capture_output=True, text=True,
@@ -507,6 +507,121 @@ class ScriptValidationTests(unittest.TestCase):
             self.assertIn("flock was not found", result.stderr)
             self.assertNotIn("Another jtBrickTiles install", result.stderr)
             self.assertFalse((root / "jtBrickTiles/logs").exists())
+
+    def test_mac_install_prepares_only_the_editor(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            addon = root / "jtBrickTiles"
+            (addon / "scripts").mkdir(parents=True)
+            shutil.copy2(ADDON_DIR / "scripts/install-mac.sh", addon / "scripts/install-mac.sh")
+            hall = root / "BeerHall"
+            tools = hall / "usr/local/bin"
+            tools.mkdir(parents=True)
+            commands = root / "commands"
+            commands.mkdir()
+            git = shutil.which("git")
+            # Homebrew makes the tool that it is asked for.
+            tool = '#!/usr/bin/env bash\n[ "${0##*/}" != "gh" ] || [ -n "$GH_LOGGED_IN" ]\n'
+            for command, body in (
+                (tools / "brew", (
+                    'echo "brew $*" >> "$CALLS"\n'
+                    'if [ "$2" == "$FAIL_TOOL" ]; then exit 1; fi\n'
+                    'printf "%s" "$TOOL" > "${0%/*}/$2"; chmod +x "${0%/*}/$2"'
+                )),
+                (commands / "sudo", 'echo "sudo $*" >> "$CALLS"'),
+                (commands / "npm", 'echo "npm $* in ${PWD##*/}" >> "$CALLS"; [ -z "$FAIL_NPM" ]'),
+                (commands / "git", (
+                    'if [ "$1" == "clone" ]; then\n'
+                    '  echo "clone $2" >> "$CALLS"\n'
+                    f'  "{git}" init -q "$3"\n'
+                    '  if [ "${3##*/}" == "scratch-editor" ]; then echo 20 > "$3/.nvmrc"; fi\n'
+                    '  exit 0\n'
+                    'fi\n'
+                    f'exec "{git}" "$@"'
+                )),
+            ):
+                command.write_text(f"#!/usr/bin/env bash\n{body}\n")
+                command.chmod(0o755)
+            (hall / ".nvm").mkdir()
+            (hall / ".nvm/nvm.sh").write_text('nvm() { echo "nvm $*" >> "$CALLS"; }\n')
+            environment = os.environ.copy()
+            environment.pop("NVM_DIR", None)
+            environment.update(
+                ETROBO_ADDON=str(root), ETROBO_OS="mac", ETROBO_USERPROFILE=str(root / "user"),
+                BEERHALL=str(hall), HOME=str(hall), CALLS=str(root / "calls"), TOOL=tool, GH_LOGGED_IN="",
+                FAIL_TOOL="", FAIL_NPM="", incomplete="inherited",
+                PATH=os.pathsep.join((str(commands), str(tools), environment["PATH"])),
+            )
+
+            def install(*arguments, **changes):
+                (root / "calls").write_text("")
+                result = subprocess.run(
+                    ["bash", str(ADDON_DIR / "scripts/install"), *arguments],
+                    env={**environment, **changes}, capture_output=True, text=True,
+                )
+                return result, (root / "calls").read_text().splitlines()
+
+            # Outside BeerHall, nothing is changed.
+            for changes in ({"BEERHALL": ""}, {"HOME": str(root)}):
+                result, calls = install(**changes)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("BeerHall was not found", result.stderr)
+                self.assertEqual(calls, [])
+                self.assertFalse((addon / "logs").exists())
+
+            # A tool that cannot be installed stops the installation before cloning.
+            result, calls = install(FAIL_TOOL="gh")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Could not install gh", result.stderr)
+            self.assertEqual(calls, ["brew install flock", "brew install gh"])
+
+            # Without cloning, the tools are still prepared and no link is made.
+            result, calls = install("--no-clone")
+            self.assertEqual(result.returncode, 10)
+            self.assertEqual(calls, ["brew install gh", "brew install shellcheck"])
+            self.assertEqual(result.stderr.count("ACTION REQUIRED"), 1)
+            self.assertFalse((addon / "repos").is_symlink())
+            self.assertFalse((root / "user").exists())
+
+            # All repositories are cloned, but only the editor gets its dependencies.
+            clones = [f"clone https://github.com/jtLabHIU/{name}.git"
+                      for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtbricktiles")]
+            editor = ["nvm install 20", "nvm use 20", "npm install in scratch-editor"]
+            result, calls = install(FAIL_NPM="yes")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Could not install scratch-editor dependencies", result.stderr)
+            self.assertEqual(calls, clones + editor)
+            result, calls = install()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(calls, editor)
+            self.assertEqual((addon / "repos").resolve(), root / "user/jtBrickTilesRepos")
+            self.assertEqual(result.stdout.count("gh auth login"), 1)
+            result, calls = install(GH_LOGGED_IN="yes")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(calls, editor)
+            self.assertNotIn("gh auth login", result.stdout)
+
+            # Another location is refused, and the link is kept.
+            result, calls = install(str(root / "other"))
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("not supported on macOS yet", result.stderr)
+            self.assertEqual(calls, [])
+            self.assertEqual((addon / "repos").resolve(), root / "user/jtBrickTilesRepos")
+            self.assertFalse((root / "other").exists())
+
+            # A folder that is not a repository is never overwritten.
+            shutil.rmtree(root / "user/jtBrickTilesRepos/s3h/.git")
+            result, calls = install()
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("is not a valid Git repository", result.stderr)
+            self.assertEqual(calls, [])
+
+            # An installation that is already running is reported.
+            (tools / "flock").write_text("#!/usr/bin/env bash\nexit 1\n")
+            result, calls = install()
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Another jtBrickTiles install is running", result.stderr)
+            self.assertEqual(calls, [])
 
     def test_normal_install_clones_missing_repositories(self):
         with tempfile.TemporaryDirectory() as temporary:
