@@ -25,6 +25,14 @@ fi
 # addonman tells where the activation comes from; it makes no difference here.
 unset ETROBO_ADDON_ACTIVATION_SOURCE
 
+# Replace this script with an interactive shell. On macOS, it shows the same prompt as the other terminals of etrobo.
+open_shell() {
+    if [ "$ETROBO_OS" == "mac" ]; then
+        exec bash --rcfile "$addon_dir/scripts/activate-mac.bashrc" -i
+    fi
+    exec bash -i
+}
+
 # Start the addon shell after setting its activation marker.
 start_activated_shell() {
     cd "$addon_dir"
@@ -37,7 +45,7 @@ start_activated_shell() {
     # in case would overwrite scripts/jtBrickTiles on macOS.
     jtbricktiles() { jtBrickTiles "$@"; }
     export -f jtbricktiles
-    exec bash -i
+    open_shell
 }
 
 # On macOS, use only the nvm in BeerHall, even if the shell settings of macOS have set NVM_DIR to another one.
@@ -73,7 +81,7 @@ if [ "$1" == "deactivate" ] || [ "$1" == "--deactivate" ]; then
     fi
     # Remove the lowercase alias inherited from the activated shell.
     unset -f jtbricktiles
-    exec bash -i
+    open_shell
 fi
 
 # Collect what is not ready. The activation never installs or builds anything.

@@ -442,6 +442,38 @@ class ScriptValidationTests(unittest.TestCase):
                 self.assertEqual(guidance, install)
                 self.assertIn("append its absolute path", stderr)
 
+    def test_mac_shell_keeps_the_activated_path(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            # The settings of login shells set the prompt, and reset PATH.
+            (root / ".bash_profile").write_text("PS1='etrobo> '; export PATH=/usr/bin:/bin\n")
+            path = f"{root}/node:{os.environ['PATH']}"
+            result = subprocess.run(
+                ["bash", "--rcfile", str(ADDON_DIR / "scripts/activate-mac.bashrc"), "-i", "-c",
+                 'echo "[$PS1] $PATH ${activated_path-unset}"'],
+                env={**os.environ, "HOME": str(root), "PATH": path, "TERM_PROGRAM": "test"},
+                capture_output=True, text=True, stdin=subprocess.DEVNULL,
+            )
+            self.assertEqual(result.stdout.splitlines()[-1], f"[etrobo> ] {path} unset", result.stderr)
+
+        # Only macOS uses the file, for both the activated and the deactivated shell.
+        for os_name in ("linux", "mac"):
+            for arguments in ((), ("deactivate",)):
+                with tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary).resolve()
+                    addon, activate = self.prepare_activation(root, os_name)
+                    (root / "commands/bash").write_text('#!/bin/sh\necho "$*" > "$ARGUMENTS"\n')
+                    environment = dict(
+                        os.environ, ETROBO_ADDON=str(root), ETROBO_OS=os_name, NVM_DIR=str(root / "nvm"),
+                        BEERHALL=str(root / "BeerHall"), CALLS=str(root / "calls"), NVM_FAILS="",
+                        ARGUMENTS=str(root / "arguments"),
+                        PATH=f"{root / 'commands'}{os.pathsep}{os.environ['PATH']}",
+                    )
+                    subprocess.run(["/bin/bash", str(ADDON_DIR / "scripts/activate"), *arguments],
+                                   env=environment, capture_output=True, check=True)
+                    expected = f"--rcfile {addon}/scripts/activate-mac.bashrc -i" if os_name == "mac" else "-i"
+                    self.assertEqual((root / "arguments").read_text().strip(), expected)
+
     def test_windows_activation_guides_by_cause(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
