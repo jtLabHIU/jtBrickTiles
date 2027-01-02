@@ -112,8 +112,16 @@ cloned without their dependencies.
 - The repositories are cloned to `$ETROBO_USERPROFILE/jtBrickTilesRepos`, outside
   BeerHall, unless another path is specified. Switching to another location later
   is not supported yet.
-- `jtBrickTiles build`, `start`, and `flash` are not available yet. Run npm in
-  `repos/scratch-editor` after `jtBrickTiles activate`.
+- `jtBrickTiles build [editor]` and `jtBrickTiles start [editor]` are available, with
+  `--rebuild` and `--refresh`. The other targets and `flash` are only for Windows.
+  - `build` makes the pages of the editor in `packages/scratch-gui/build` of
+    scratch-editor, like the public page, and not the files for Desktop.
+  - Packages of the editor that were never built are built first, whatever the
+    option is. This takes a few minutes after the first installation.
+  - If the port is in use, `start` tells which program uses it and stops. It does
+    not offer to stop that program.
+  - Node.js gets a heap of 4 GB, because the default is too small on a machine with
+    8 GB. Set `NODE_OPTIONS` to override it.
 
 ### When the environment is not ready
 
