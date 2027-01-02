@@ -68,7 +68,9 @@ class MacEditorTests(unittest.TestCase):
         return f"{command} env={mode} port={port} options=--max-old-space-size=4096 in scratch-editor"
 
     def packages(self, *names):
-        return [self.call(f"run build --workspace @scratch/{name}") for name in names]
+        # As in pages.yml, the page finds the worker of scratch-storage in its own folder.
+        options = {"scratch-storage": " -- --output-public-path ./"}
+        return [self.call(f"run build --workspace @scratch/{name}{options.get(name, '')}") for name in names]
 
     def test_build_editor(self):
         gui = [self.call(f"run {script} --workspace @scratch/scratch-gui") for script in ("clean", "build:dev")]

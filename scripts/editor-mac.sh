@@ -41,7 +41,7 @@ editor_npm() {
 # Build the packages that the GUI uses: VM with --rebuild, all with --refresh, and none without an option.
 # A package that was never built makes the GUI fail, so all are built then, as after the first installation.
 build_editor_packages() {
-    local mode="$1" log_file="$2" package packages=()
+    local mode="$1" log_file="$2" package packages=() options
     for package in "${editor_packages[@]}"; do
         if [ ! -d "$editor_dir/packages/$package/dist" ] && [ "$mode" != "--refresh" ]; then
             echo "@scratch/$package has not been built yet, so all packages of the editor are built first."
@@ -52,7 +52,10 @@ build_editor_packages() {
     elif [ "$mode" == "--rebuild" ]; then packages=(scratch-vm); fi
     for package in "${packages[@]}"; do
         echo "Building @scratch/$package..." | tee -a "$log_file"
-        if ! editor_npm "$log_file" run build --workspace "@scratch/$package"; then
+        options=()
+        # The worker that loads the sprites of the library is searched from the folder of the page, as in pages.yml.
+        if [ "$package" == "scratch-storage" ]; then options=(-- --output-public-path ./); fi
+        if ! editor_npm "$log_file" run build --workspace "@scratch/$package" "${options[@]}"; then
             echo "Error: @scratch/$package build failed. See $log_file" >&2
             return 1
         fi
