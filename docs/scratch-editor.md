@@ -7,7 +7,7 @@
 
 - 依存関係はWindowsのnpmで導入されているため、VMのテストとESLintはWindows側のNode.jsで実行します。
   - VMの例（WSLから、scratch-vmのディレクトリで）:
-    `cmd.exe /c "node ..\..\node_modules\tap\dist\esm\run.mjs --disable-coverage test\unit\test_extension_jtv2microbit.js test\integration\internal-extension.js"`
+    `cmd.exe /c "node ..\..\node_modules\tap\dist\esm\run.mjs --disable-coverage test\unit\test_extension_jtmicrobit.js test\integration\internal-extension.js"`
 - Macでは、`jtBrickTiles activate` のあと、scratch-vmのディレクトリで `node ../../node_modules/tap/dist/esm/run.mjs --disable-coverage <テスト>` と
   `node ../../node_modules/eslint/bin/eslint.js <ファイル>` を実行します。統合テストの前に、`jtBrickTiles build editor` で関連するパッケージをビルドしておきます。
 - VMの統合テストは、s3hが起動中だとポート5963に接続して終了せずタイムアウトします。s3hを止めてから実行します。

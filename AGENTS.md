@@ -110,7 +110,7 @@ Windows側での実行を優先し、Ubuntu側での実行方法や依存関係�
 各リポジトリの責務は次のとおりです。
 
 - jtBrickTiles: 環境の準備・有効化、build・startの制御、配布フォルダーの組み立て、公開ページ、実機で確かめるためのプロジェクト。
-- scratch-editor: GUI・VMと、拡張機能（jtMesh、jtTello、jtHTTP、micro:bit (GATT)、micro:bit (UART)）。デバイスから受け取った値の意味の解釈も、拡張機能で行います。
+- scratch-editor: GUI・VMと、拡張機能（jtMesh、jtTello、jtHTTP、micro:bit (jtUART)、一覧に出さないmicro:bit (GATT)）。デバイスから受け取った値の意味の解釈も、拡張機能で行います。
   s3hを使わずにブラウザからデバイスへ直接つなぐ場合（Web Serialなど）は、行の区切りや命令と返答の対応付け、送り直しなど、通信の都合による処理も行います。
 - scratch-desktop: Desktopアプリ。よほどのことがない限り変更せず、変更が必要と考える場合はまずユーザーに提案する。
 - s3h: jtS3H本体（micro:bitのBluetooth、Tello、Mesh、Wi-Fiなどの通信）と外部アプリの、準備とパッケージ作り。
