@@ -5,7 +5,7 @@
 ## パスと環境変数
 
 - アドオンの絶対パスは `$ETROBO_ADDON/$addon_name` または `$addon_dir` として扱います。
-- `$NVM_DIR` は未設定時に `$HOME/.nvm` を使用します。
+- `$NVM_DIR` は未設定時に `$HOME/.nvm` を使用します。Macでは、設定済みでも常に `$BEERHALL/.nvm` を使用します。
 - Node.jsのバージョンは `repos/scratch-editor/.nvmrc` を正として扱います。
 - `jtBrickTilesRepos` は実際のクローン先です。絶対パスで指定し、未指定時は、既存の `repos` リンクがあればそのリンク先を、なければ `$ETROBO_USERPROFILE/jtBrickTilesRepos` を使用します。Windows環境ではWindowsファイルシステムからアクセス可能な場所を指定します。
 - WSLでは、Windows側のパス変換に `wslpath`、Node.jsのセットアップに `powershell.exe` を必要に応じて使用します。
@@ -73,3 +73,4 @@
 - `addonman` が渡す `ETROBO_ADDON_ACTIVATION_SOURCE` は使いません。
 - `jtBrickTiles activate deactivate` または `jtBrickTiles activate --deactivate` では、Linux側のNode.jsをnvmのデフォルトバージョンに戻します。Windows側のNode.jsバージョンは変更しなくても構いません。
 - 有効化または無効化の最後に対話Bashを起動し、カレントディレクトリをアドオンディレクトリにします。
+- Macでは、対話Bashが `scripts/activate-mac.bashrc` を読みます。etroboの端末と同じプロンプトにするため、ログインシェルの設定を読んだあと、有効化で用意したPATHに戻します。
