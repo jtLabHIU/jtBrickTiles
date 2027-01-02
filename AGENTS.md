@@ -13,7 +13,7 @@
 `jtBrickTiles` は、etrobo環境に棚橋研究室版Scratch3関連のリポジトリとビルド環境を追加するアドオンです。
 
 - `scripts/jtBrickTiles` はサブコマンドのディスパッチャーです。
-- `scripts/install` はリポジトリ、Node.js/nvm、OS依存パッケージを準備します。Node.jsのバージョンかクローン先が変わったときは、依存関係とDesktopも作り直します。
+- `scripts/install` はリポジトリ、Node.js/nvm、OS依存パッケージを準備します。Node.jsのバージョンかクローン先が変わったときは、依存関係とDesktopも作り直します。Macでは `scripts/install-mac.sh` を使い、エディターの開発に必要なものだけを準備します。
 - `scripts/activate` は `.nvmrc` に指定されたNode.jsを有効化し、対話シェルを起動します。小文字の別名 `jtbricktiles` も、このシェルの関数として定義します。インストールやビルドは行わず、不足があれば案内します。
 - `scripts/build` はeditor、s3h、Desktop、配布物、micro:bitのプログラムのhexを対象にビルドします。
 - `scripts/build-editor.sh` はGUIと指定された関連workspaceをビルドし、必要に応じてDesktopにリンクします。
