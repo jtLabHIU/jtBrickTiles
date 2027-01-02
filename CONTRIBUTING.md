@@ -14,7 +14,7 @@ AIエージェントが守る決まりは [AGENTS.md](AGENTS.md) にあります
 ## 最初に一度だけ行うこと
 
 1. [README.md](README.md) の手順で環境を準備します。リポジトリは `repos/` の中から開けます。
-   `build` と `start` はWindows（WSL）専用です。Macでは、文書の変更や、スクリプトの一部のテストができます。
+   `build` と `start` はWindows（WSL）専用です。Macでは、scratch-editorのテストとESLint、スクリプトの一部のテスト、文書の変更ができます。
 2. GitHub CLI（`gh`）にログインします。`gh` は `jtBrickTiles install` が導入します。
    ```sh
    gh auth login

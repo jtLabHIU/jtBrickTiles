@@ -55,7 +55,12 @@ if ! "$BEERHALL/usr/local/bin/flock" -n 5; then
 fi
 
 # Load nvm, and install it first if needed. PROFILE keeps its installer from changing the shell settings.
-export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+# The shell settings of macOS may have set NVM_DIR to an nvm outside BeerHall, so never use the inherited one.
+export NVM_DIR="$BEERHALL/.nvm"
+if ! mkdir -p -- "$NVM_DIR"; then
+    echo "Error: Could not create the nvm directory: $NVM_DIR" >&2
+    exit 1
+fi
 if [ ! -s "$NVM_DIR/nvm.sh" ]; then
     if ! nvm_installer="$(mktemp)"; then
         echo "Error: Could not create a temporary file for the nvm installer." >&2
