@@ -38,6 +38,12 @@ if [ -z "$ETROBO_OS" ]; then
     echo "Error: etrobo environment not detected. Run jtBrickTiles activate first." >&2
     exit 1
 fi
+# macOS has only the editor, and ends here. Everything below is for Windows.
+if [ "$ETROBO_OS" == "mac" ] && [ "$target" == "editor" ]; then
+    . "$addon_dir/scripts/editor-mac.sh"
+    start_editor_on_mac "$mode"
+    exit "$?"
+fi
 if [ "$ETROBO_OS" != "win" ]; then
     if [ "$target" == "desktop" ]; then
         echo "Error: Scratch Desktop start is only available on Windows." >&2

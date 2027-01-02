@@ -5,7 +5,7 @@
 
 ## 共通
 
-- Windows専用です。`ETROBO_OS` が `win` でない場合は、エラーにします。
+- Windows専用です。`ETROBO_OS` が `win` でない場合は、エラーにします。例外は、Macでの `build [editor]` と `start [editor]` です（「Macでのビルドと起動」）。
 - 対象を省略した場合はeditorを対象とします。
 - 変更の有無は調べず、コマンドとオプションに従ってビルドします。
 - VMや関連workspaceの成果物が不足・古い場合も、確認や追加のビルドをせずにそのまま使います。必要に応じて `--rebuild` か `--refresh` を使います。
@@ -98,6 +98,16 @@
 - Ctrl+Cでは、その起動に属するWindows側のプロセス（サーバー、Electron、監視）だけを停止します。別に起動したeditor・s3hやブラウザは停止しません。
 - 停止の対象は、起動ごとの `jtBrickTiles-start-…` のトークンで見分け、親のプロセスから順に止めます。
 - Scratchのウィンドウは保存確認なしで閉じる場合があるため、事前にプロジェクトを保存します。
+
+## Macでのビルドと起動
+
+`ETROBO_OS=mac` では、`build [editor]` と `start [editor]` を `scripts/editor-mac.sh` が行います。`--rebuild` と `--refresh` の意味、editorのロック、ログの場所は、Windowsと同じです。違いは次のとおりです。
+
+- npmは、`activate` で有効にしたNode.jsのものを使います。版が `.nvmrc` と違えば止めます。`logs/node-update.state` は使いません。
+- `build` は、公開ページと同じ形のページを `packages/scratch-gui/build` に作ります。Desktop用の `dist` は作りません。
+- 一度もビルドしていない関連workspaceがあれば、オプションにかかわらず、先に全部をビルドします。Macの `install` はビルドをしないためです。
+- ポートが使われている場合や、同じ対象を起動中の場合は、止めるかを尋ねずにエラーにします。
+- `NODE_OPTIONS` が未設定なら、ビルドでも起動でも、Node.jsのメモリの上限を4GBにします。
 
 ## 副作用
 

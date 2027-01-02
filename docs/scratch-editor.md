@@ -9,7 +9,7 @@
   - VMの例（WSLから、scratch-vmのディレクトリで）:
     `cmd.exe /c "node ..\..\node_modules\tap\dist\esm\run.mjs --disable-coverage test\unit\test_extension_jtv2microbit.js test\integration\internal-extension.js"`
 - Macでは、`jtBrickTiles activate` のあと、scratch-vmのディレクトリで `node ../../node_modules/tap/dist/esm/run.mjs --disable-coverage <テスト>` と
-  `node ../../node_modules/eslint/bin/eslint.js <ファイル>` を実行します。統合テストの前に、関連するパッケージ（`.github/workflows/pages.yml` と同じ順）をビルドします。
+  `node ../../node_modules/eslint/bin/eslint.js <ファイル>` を実行します。統合テストの前に、`jtBrickTiles build editor` で関連するパッケージをビルドしておきます。
 - VMの統合テストは、s3hが起動中だとポート5963に接続して終了せずタイムアウトします。s3hを止めてから実行します。
 - scratch-editorのjtLabのファイル（`scratch3_jt*`・`jtmicrobit/`・`src/io/helper.js` と、それらのテスト）を変更するときは、
   そのファイルがESLintのエラーなしで通るようにします。変更した部分には警告を残さず、そのファイルにもともとある警告も、
