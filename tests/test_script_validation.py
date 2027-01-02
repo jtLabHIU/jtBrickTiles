@@ -339,6 +339,13 @@ class ScriptValidationTests(unittest.TestCase):
         (nvm / "nvm.sh").write_text(
             'nvm() { echo "nvm $*" >> "$CALLS"; [ -z "$NVM_FAILS" ]; }\n'
         )
+        # On macOS, the nvm in BeerHall is used, whatever NVM_DIR is.
+        hall = root / "BeerHall"
+        if os_name == "mac":
+            hall.mkdir()
+            nvm.rename(hall / ".nvm")
+            nvm.mkdir()
+            (nvm / "nvm.sh").write_text('nvm() { echo "outside nvm $*" >> "$CALLS"; }\n')
         commands = root / "commands"
         commands.mkdir()
         (commands / "git").symlink_to(shutil.which("git", path=os.defpath))
@@ -363,7 +370,7 @@ class ScriptValidationTests(unittest.TestCase):
         statuses = root / "statuses"
         environment = os.environ.copy()
         environment.update(
-            ETROBO_ADDON=str(root), ETROBO_OS=os_name, NVM_DIR=str(nvm),
+            ETROBO_ADDON=str(root), ETROBO_OS=os_name, NVM_DIR=str(nvm), BEERHALL=str(hall),
             CALLS=str(calls), STATUSES=str(statuses), NVM_FAILS="",
             PATH=f"{commands}{os.pathsep}{environment['PATH']}",
         )
@@ -388,7 +395,7 @@ class ScriptValidationTests(unittest.TestCase):
 
     def test_activation_guides_without_installing(self):
         install = ["jtBrickTiles install", "jtBrickTiles activate"]
-        for os_name in ("linux", "win"):
+        for os_name in ("linux", "mac", "win"):
             with self.subTest(os=os_name), tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary).resolve()
                 addon, activate = self.prepare_activation(root, os_name)
@@ -415,7 +422,8 @@ class ScriptValidationTests(unittest.TestCase):
                 _, guidance, stderr = activate(NVM_FAILS="yes")
                 self.assertEqual(guidance, install)
                 self.assertIn("could not be activated with nvm", stderr)
-                _, guidance, stderr = activate(NVM_DIR=str(root / "missing-nvm"))
+                variable = "BEERHALL" if os_name == "mac" else "NVM_DIR"
+                _, guidance, stderr = activate(**{variable: str(root / "missing-nvm")})
                 self.assertEqual(guidance, install)
                 self.assertIn("nvm is not available", stderr)
 
@@ -433,6 +441,38 @@ class ScriptValidationTests(unittest.TestCase):
                 _, guidance, stderr = activate()
                 self.assertEqual(guidance, install)
                 self.assertIn("append its absolute path", stderr)
+
+    def test_mac_shell_keeps_the_activated_path(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            # The settings of login shells set the prompt, and reset PATH.
+            (root / ".bash_profile").write_text("PS1='etrobo> '; export PATH=/usr/bin:/bin\n")
+            path = f"{root}/node:{os.environ['PATH']}"
+            result = subprocess.run(
+                ["bash", "--rcfile", str(ADDON_DIR / "scripts/activate-mac.bashrc"), "-i", "-c",
+                 'echo "[$PS1] $PATH ${activated_path-unset}"'],
+                env={**os.environ, "HOME": str(root), "PATH": path, "TERM_PROGRAM": "test"},
+                capture_output=True, text=True, stdin=subprocess.DEVNULL,
+            )
+            self.assertEqual(result.stdout.splitlines()[-1], f"[etrobo> ] {path} unset", result.stderr)
+
+        # Only macOS uses the file, for both the activated and the deactivated shell.
+        for os_name in ("linux", "mac"):
+            for arguments in ((), ("deactivate",)):
+                with tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary).resolve()
+                    addon, activate = self.prepare_activation(root, os_name)
+                    (root / "commands/bash").write_text('#!/bin/sh\necho "$*" > "$ARGUMENTS"\n')
+                    environment = dict(
+                        os.environ, ETROBO_ADDON=str(root), ETROBO_OS=os_name, NVM_DIR=str(root / "nvm"),
+                        BEERHALL=str(root / "BeerHall"), CALLS=str(root / "calls"), NVM_FAILS="",
+                        ARGUMENTS=str(root / "arguments"),
+                        PATH=f"{root / 'commands'}{os.pathsep}{os.environ['PATH']}",
+                    )
+                    subprocess.run(["/bin/bash", str(ADDON_DIR / "scripts/activate"), *arguments],
+                                   env=environment, capture_output=True, check=True)
+                    expected = f"--rcfile {addon}/scripts/activate-mac.bashrc -i" if os_name == "mac" else "-i"
+                    self.assertEqual((root / "arguments").read_text().strip(), expected)
 
     def test_windows_activation_guides_by_cause(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -494,11 +534,11 @@ class ScriptValidationTests(unittest.TestCase):
             (root / "jtBrickTiles").mkdir()
             commands = root / "commands"
             commands.mkdir()
-            # Provide everything needed up to the lock except flock itself, as on macOS.
+            # Provide everything needed up to the lock except flock itself.
             for name in ("git", "realpath", "mkdir"):
                 (commands / name).symlink_to(shutil.which(name))
             environment = os.environ.copy()
-            environment.update(ETROBO_ADDON=str(root), ETROBO_OS="mac", PATH=str(commands))
+            environment.update(ETROBO_ADDON=str(root), ETROBO_OS="linux", PATH=str(commands))
             result = subprocess.run(
                 ["/bin/bash", str(ADDON_DIR / "scripts/install"), str(root / "repos")],
                 env=environment, capture_output=True, text=True,
@@ -507,6 +547,123 @@ class ScriptValidationTests(unittest.TestCase):
             self.assertIn("flock was not found", result.stderr)
             self.assertNotIn("Another jtBrickTiles install", result.stderr)
             self.assertFalse((root / "jtBrickTiles/logs").exists())
+
+    def test_mac_install_prepares_only_the_editor(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            addon = root / "jtBrickTiles"
+            (addon / "scripts").mkdir(parents=True)
+            shutil.copy2(ADDON_DIR / "scripts/install-mac.sh", addon / "scripts/install-mac.sh")
+            hall = root / "BeerHall"
+            tools = hall / "usr/local/bin"
+            tools.mkdir(parents=True)
+            commands = root / "commands"
+            commands.mkdir()
+            git = shutil.which("git")
+            # Homebrew makes the tool that it is asked for.
+            tool = '#!/usr/bin/env bash\n[ "${0##*/}" != "gh" ] || [ -n "$GH_LOGGED_IN" ]\n'
+            for command, body in (
+                (tools / "brew", (
+                    'echo "brew $*" >> "$CALLS"\n'
+                    'if [ "$2" == "$FAIL_TOOL" ]; then exit 1; fi\n'
+                    'printf "%s" "$TOOL" > "${0%/*}/$2"; chmod +x "${0%/*}/$2"'
+                )),
+                (commands / "sudo", 'echo "sudo $*" >> "$CALLS"'),
+                (commands / "npm", 'echo "npm $* in ${PWD##*/}" >> "$CALLS"; [ -z "$FAIL_NPM" ]'),
+                (commands / "git", (
+                    'if [ "$1" == "clone" ]; then\n'
+                    '  echo "clone $2" >> "$CALLS"\n'
+                    f'  "{git}" init -q "$3"\n'
+                    '  if [ "${3##*/}" == "scratch-editor" ]; then echo 20 > "$3/.nvmrc"; fi\n'
+                    '  exit 0\n'
+                    'fi\n'
+                    f'exec "{git}" "$@"'
+                )),
+            ):
+                command.write_text(f"#!/usr/bin/env bash\n{body}\n")
+                command.chmod(0o755)
+            (hall / ".nvm").mkdir()
+            (hall / ".nvm/nvm.sh").write_text('nvm() { echo "nvm $*" >> "$CALLS"; }\n')
+            # The shell settings of macOS point to another nvm, which must not be used.
+            (root / "nvm").mkdir()
+            (root / "nvm/nvm.sh").write_text('nvm() { echo "outside nvm $*" >> "$CALLS"; }\n')
+            environment = os.environ.copy()
+            environment.update(
+                ETROBO_ADDON=str(root), ETROBO_OS="mac", ETROBO_USERPROFILE=str(root / "user"),
+                BEERHALL=str(hall), HOME=str(hall), NVM_DIR=str(root / "nvm"), CALLS=str(root / "calls"), TOOL=tool, GH_LOGGED_IN="",
+                FAIL_TOOL="", FAIL_NPM="", incomplete="inherited",
+                PATH=os.pathsep.join((str(commands), str(tools), environment["PATH"])),
+            )
+
+            def install(*arguments, **changes):
+                (root / "calls").write_text("")
+                result = subprocess.run(
+                    ["bash", str(ADDON_DIR / "scripts/install"), *arguments],
+                    env={**environment, **changes}, capture_output=True, text=True,
+                )
+                return result, (root / "calls").read_text().splitlines()
+
+            # Outside BeerHall, nothing is changed.
+            for changes in ({"BEERHALL": ""}, {"HOME": str(root)}):
+                result, calls = install(**changes)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("BeerHall was not found", result.stderr)
+                self.assertEqual(calls, [])
+                self.assertFalse((addon / "logs").exists())
+
+            # A tool that cannot be installed stops the installation before cloning.
+            result, calls = install(FAIL_TOOL="gh")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Could not install gh", result.stderr)
+            self.assertEqual(calls, ["brew install flock", "brew install gh"])
+
+            # Without cloning, the tools are still prepared and no link is made.
+            result, calls = install("--no-clone")
+            self.assertEqual(result.returncode, 10)
+            self.assertEqual(calls, ["brew install gh", "brew install shellcheck"])
+            self.assertEqual(result.stderr.count("ACTION REQUIRED"), 1)
+            self.assertFalse((addon / "repos").is_symlink())
+            self.assertFalse((root / "user").exists())
+
+            # All repositories are cloned, but only the editor gets its dependencies.
+            clones = [f"clone https://github.com/jtLabHIU/{name}.git"
+                      for name in ("scratch-editor", "scratch-desktop", "s3h", "pxt-jtbricktiles")]
+            editor = ["nvm install 20", "nvm use 20", "npm install in scratch-editor"]
+            result, calls = install(FAIL_NPM="yes")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Could not install scratch-editor dependencies", result.stderr)
+            self.assertEqual(calls, clones + editor)
+            result, calls = install()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(calls, editor)
+            self.assertEqual((addon / "repos").resolve(), root / "user/jtBrickTilesRepos")
+            self.assertEqual(result.stdout.count("gh auth login"), 1)
+            result, calls = install(GH_LOGGED_IN="yes")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(calls, editor)
+            self.assertNotIn("gh auth login", result.stdout)
+
+            # Another location is refused, and the link is kept.
+            result, calls = install(str(root / "other"))
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("not supported on macOS yet", result.stderr)
+            self.assertEqual(calls, [])
+            self.assertEqual((addon / "repos").resolve(), root / "user/jtBrickTilesRepos")
+            self.assertFalse((root / "other").exists())
+
+            # A folder that is not a repository is never overwritten.
+            shutil.rmtree(root / "user/jtBrickTilesRepos/s3h/.git")
+            result, calls = install()
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("is not a valid Git repository", result.stderr)
+            self.assertEqual(calls, [])
+
+            # An installation that is already running is reported.
+            (tools / "flock").write_text("#!/usr/bin/env bash\nexit 1\n")
+            result, calls = install()
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Another jtBrickTiles install is running", result.stderr)
+            self.assertEqual(calls, [])
 
     def test_normal_install_clones_missing_repositories(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -783,22 +940,25 @@ class ScriptValidationTests(unittest.TestCase):
                 ACTIVATE_SCRIPT=str(ADDON_DIR / "scripts/activate"),
                 addon_dir=str(root),
             )
-            # Run the real function, which replaces itself with an interactive shell.
-            result = subprocess.run(
-                [
-                    "bash",
-                    "-c",
-                    "source <(sed -n '/^start_activated_shell() {$/,/^}$/p' \"$ACTIVATE_SCRIPT\"); "
-                    "start_activated_shell",
-                ],
-                input="jtbricktiles build 'two words'\nexit $?\n",
-                env=environment,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            self.assertEqual(result.returncode, 7, result.stderr)
-            self.assertIn("<build><two words>", result.stdout)
+            (root / "scripts").mkdir()
+            shutil.copy2(ADDON_DIR / "scripts/activate-mac.bashrc", root / "scripts")
+            # Run the real functions, which replace themselves with an interactive shell.
+            for os_name in ("linux", "mac"):
+                result = subprocess.run(
+                    [
+                        "bash",
+                        "-c",
+                        "source <(sed -n '/^open_shell() {$/,/^}$/p; /^start_activated_shell() {$/,/^}$/p' "
+                        "\"$ACTIVATE_SCRIPT\"); start_activated_shell",
+                    ],
+                    input="jtbricktiles build 'two words'\nexit $?\n",
+                    env={**environment, "ETROBO_OS": os_name},
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                self.assertEqual(result.returncode, 7, result.stderr)
+                self.assertIn("<build><two words>", result.stdout)
 
     def test_tracked_files_do_not_differ_only_in_case(self):
         result = subprocess.run(

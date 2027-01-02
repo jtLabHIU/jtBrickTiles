@@ -5,7 +5,7 @@
 ## パスと環境変数
 
 - アドオンの絶対パスは `$ETROBO_ADDON/$addon_name` または `$addon_dir` として扱います。
-- `$NVM_DIR` は未設定時に `$HOME/.nvm` を使用します。
+- `$NVM_DIR` は未設定時に `$HOME/.nvm` を使用します。Macでは、設定済みでも常に `$BEERHALL/.nvm` を使用します。
 - Node.jsのバージョンは `repos/scratch-editor/.nvmrc` を正として扱います。
 - `jtBrickTilesRepos` は実際のクローン先です。絶対パスで指定し、未指定時は、既存の `repos` リンクがあればそのリンク先を、なければ `$ETROBO_USERPROFILE/jtBrickTilesRepos` を使用します。Windows環境ではWindowsファイルシステムからアクセス可能な場所を指定します。
 - WSLでは、Windows側のパス変換に `wslpath`、Node.jsのセットアップに `powershell.exe` を必要に応じて使用します。
@@ -45,6 +45,15 @@
 - 同時に2つのインストールは実行できません。`logs/node-update.lock` をファイル記述子5でロックします（6〜9は `scripts/operation-locks.sh` が使います）。
 - インストール中に外部通信や管理者権限が必要な処理を行う場合は、その目的をユーザーに示します。失敗した場合は、原因と対処方法、または確認すべきログを案内します。
 
+## Macでのインストール仕様
+
+`ETROBO_OS=mac` では、クローン先を決めたあとの処理をすべて `scripts/install-mac.sh` が行います。上の仕様のうち、APT・Windows・Desktopの準備に関するものは当てはまりません。
+
+- ツールはBeerHallのHomebrewで、Node.jsはBeerHallの中のnvmで入れます。Mac本体には入れません。BeerHallの外では、何も変えずにエラーにします。
+- `flock`・`gh`・`shellcheck` のうち、ないものだけを入れます。ログは `logs/install_homebrew.log` です。
+- 4つのリポジトリをクローンしますが、npmの依存関係を入れるのはscratch-editorだけです。jtS3HとDesktopはWindowsで動かすためです。
+- クローン先の切り替えと `--force-clean` には対応していません。今のリンクを残してエラーにします。
+
 ## 環境有効化の仕様
 
 - `scripts/activate` は主に `addonman open jtBrickTiles` から呼び出され、ビルドや実行に必要な環境を有効化します。行うのは、PATH・Node.jsの切り替え・別名の設定だけです。`install` と `build` は呼び出しません。
@@ -64,3 +73,4 @@
 - `addonman` が渡す `ETROBO_ADDON_ACTIVATION_SOURCE` は使いません。
 - `jtBrickTiles activate deactivate` または `jtBrickTiles activate --deactivate` では、Linux側のNode.jsをnvmのデフォルトバージョンに戻します。Windows側のNode.jsバージョンは変更しなくても構いません。
 - 有効化または無効化の最後に対話Bashを起動し、カレントディレクトリをアドオンディレクトリにします。
+- Macでは、対話Bashが `scripts/activate-mac.bashrc` を読みます。etroboの端末と同じプロンプトにするため、ログインシェルの設定を読んだあと、有効化で用意したPATHに戻します。

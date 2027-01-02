@@ -88,6 +88,16 @@ elif [ -e "$repos_link" ]; then
     exit 1
 fi
 
+# macOS prepares only the editor, in its own way, and ends here. Everything below is for WSL and Linux.
+if [ "$ETROBO_OS" == "mac" ]; then
+    if [ ! -f "$addon_dir/scripts/install-mac.sh" ]; then
+        echo "Error: Installation script for macOS not found: $addon_dir/scripts/install-mac.sh" >&2
+        exit 1
+    fi
+    . "$addon_dir/scripts/install-mac.sh"
+    exit 1
+fi
+
 # Keep two installations from running at the same time.
 # Descriptors 6 to 9 belong to operation-locks.sh, so this lock uses 5.
 if ! command -v flock >/dev/null 2>&1; then
