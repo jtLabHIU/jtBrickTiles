@@ -474,10 +474,10 @@ class WindowsCommandsTests(unittest.TestCase):
         self.assertFalse(built.exists())
         self.assertTrue((package / "jtBrickTiles.exe").is_file())
         self.assertFalse((package / "jtS3H.exe").exists())
-        # The folder has Desktop and the micro:bit programs, but not the check program.
+        # The folder has Desktop and the micro:bit (jtUART) program, but not the GATT programs.
         self.assertEqual((package / "win-unpacked/Scratch 3.exe").read_bytes(), b"desktop")
         self.assertEqual(sorted(path.name for path in (package / "microbit").iterdir()),
-                         ["jtbricktiles-gatt", "jtbricktiles-uart"])
+                         ["jtbricktiles-uart"])
         for name in ("jtbricktiles-uart-v2.hex", "licenses/Apache-2.0.txt", "main.ts"):
             self.assertEqual((package / "microbit/jtbricktiles-uart" / name).read_text(), name)
 
@@ -508,13 +508,13 @@ class WindowsCommandsTests(unittest.TestCase):
 
         # A missing file stops before anything is built, and keeps the existing package.
         (package / "marker").touch()
-        hex_file = microbit / "jtbricktiles-gatt/jtbricktiles-gatt-v2.hex"
+        hex_file = microbit / "jtbricktiles-uart/jtbricktiles-uart-v2.hex"
         hex_file.unlink()
         for target in ("s3h", "dist"):
             (self.root / "calls").unlink(missing_ok=True)
             result = self.run_command("build", target)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("jtbricktiles-gatt-v2.hex", result.stdout + result.stderr)
+            self.assertIn("jtbricktiles-uart-v2.hex", result.stdout + result.stderr)
             calls = (self.root / "calls").read_text() if (self.root / "calls").exists() else ""
             self.assertNotIn("editor-build", calls)
             self.assertNotIn("s3h-build", calls)

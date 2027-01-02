@@ -1,4 +1,4 @@
-# micro:bit (UART) と、MakeCodeの拡張機能
+# micro:bit (jtUART) と、MakeCodeの拡張機能
 
 UART版のmicro:bitのプログラムと、MakeCodeの拡張機能 `pxt-jtbricktiles` について決めたことです。時期を書いていないものは、2026-12-24に決めました。
 今の構成と守る制約は [pxt-jtbricktilesのAGENTS.md](https://github.com/jtLabHIU/pxt-jtbricktiles/blob/main/AGENTS.md)、
@@ -13,6 +13,16 @@ UART版のmicro:bitのプログラムと、MakeCodeの拡張機能 `pxt-jtbrickt
 - 固定のhexを作るMakeCodeの版（V2はv7、V1はv4）でもコンパイルできるようにします。
 - 命令の実行と、1行を送る部分を分けます（2026-12-25）。USBとBluetoothのように、送る経路を後から足せるようにするためです。
 - 専用のリポジトリに置きます。MakeCodeは、リポジトリの直下の `pxt.json` で拡張機能を取り込むためです。
+
+## 名前と、GATT版の扱い
+
+2027-01-01に決めました（経緯は [#30](https://github.com/jtLabHIU/jtBrickTiles/issues/30)）。
+
+- 使う人に見せるのはUART版だけにします。micro:bitの拡張機能が2つ並ぶと、どちらを選ぶか迷うためです。
+- GATT版は、拡張機能の一覧と配布フォルダーから外します。ソース、テスト、hex、s3hの対応は残し、GATT版を使った作品も開けます。
+  主な使い道は、開発者の学習用と考えます。UART版より速い可能性はありますが、比べた記録はありません。
+- UART版の表示名は「micro:bit (jtUART)」、内部名は `jtmicrobit` にします。`jtmesh`・`jttello`・`jthttp` と形がそろい、通信の経路が増えても名前が合うためです。
+  「micro:bit (UART)」（`jtmicrobituart`）で保存した作品は開けなくなりますが、公開していなかったため、互換性は保ちません。
 
 ## 使う人のプログラムとの関係
 

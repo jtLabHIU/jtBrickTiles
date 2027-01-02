@@ -9,7 +9,9 @@ sb3は直接編集せず、同じフォルダーのスクリプトを直して�
 | `jtMesh-host-test.sb3`・`jtMesh-peer-test.sb3` | Mesh | `python3 -I tests/device/make_mesh_sb3.py tests/device` |
 | `jtV2microbit-test.sb3` | micro:bit (GATT) のボタンとコンパス | `python3 -I tests/device/make_microbit_sb3.py tests/device` |
 | `jtV2microbit-gatt-check.sb3` | micro:bit (GATT) のすべてのブロック | `python3 -I tests/device/make_microbit_gatt_sb3.py tests/device` |
-| `jtmicrobituart-check.sb3` | micro:bit (UART) のすべてのブロック | `python3 -I tests/device/make_microbit_uart_sb3.py tests/device` |
+| `jtmicrobit-check.sb3` | micro:bit (jtUART) のすべてのブロック | `python3 -I tests/device/make_microbit_uart_sb3.py tests/device` |
+
+micro:bit (GATT) は、拡張機能の一覧にはありません。プロジェクトを開けば使えます。
 
 ## Mesh
 
@@ -35,7 +37,7 @@ micro:bit V2に、`pxt-jtbricktiles` の [microbit/jtbricktiles-gatt-check](http
 - ほかのキー：それぞれのブロックを実行する（プロジェクトの中のコメントを参照）。
 - リスト `記録`：ハット、イベント、押したキー、新しい返答が、起きた順に並ぶ。
 
-## micro:bit (UART) のすべてのブロック
+## micro:bit (jtUART) のすべてのブロック
 
 micro:bit V1またはV2に、`pxt-jtbricktiles` の [microbit/jtbricktiles-uart](https://github.com/jtLabHIU/pxt-jtbricktiles/tree/main/microbit/jtbricktiles-uart) の、版に合ったhexを書き込みます。
 
