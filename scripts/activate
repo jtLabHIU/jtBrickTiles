@@ -40,6 +40,11 @@ start_activated_shell() {
     exec bash -i
 }
 
+# On macOS, use only the nvm in BeerHall, even if the shell settings of macOS have set NVM_DIR to another one.
+if [ "$ETROBO_OS" == "mac" ] && [ -n "$BEERHALL" ]; then
+    export NVM_DIR="$BEERHALL/.nvm"
+fi
+
 # deactivation
 if [ "$1" == "deactivate" ] || [ "$1" == "--deactivate" ]; then
     if [ -z "$NVM_DIR" ]; then

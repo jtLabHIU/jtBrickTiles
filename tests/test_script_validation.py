@@ -339,6 +339,13 @@ class ScriptValidationTests(unittest.TestCase):
         (nvm / "nvm.sh").write_text(
             'nvm() { echo "nvm $*" >> "$CALLS"; [ -z "$NVM_FAILS" ]; }\n'
         )
+        # On macOS, the nvm in BeerHall is used, whatever NVM_DIR is.
+        hall = root / "BeerHall"
+        if os_name == "mac":
+            hall.mkdir()
+            nvm.rename(hall / ".nvm")
+            nvm.mkdir()
+            (nvm / "nvm.sh").write_text('nvm() { echo "outside nvm $*" >> "$CALLS"; }\n')
         commands = root / "commands"
         commands.mkdir()
         (commands / "git").symlink_to(shutil.which("git", path=os.defpath))
@@ -363,7 +370,7 @@ class ScriptValidationTests(unittest.TestCase):
         statuses = root / "statuses"
         environment = os.environ.copy()
         environment.update(
-            ETROBO_ADDON=str(root), ETROBO_OS=os_name, NVM_DIR=str(nvm),
+            ETROBO_ADDON=str(root), ETROBO_OS=os_name, NVM_DIR=str(nvm), BEERHALL=str(hall),
             CALLS=str(calls), STATUSES=str(statuses), NVM_FAILS="",
             PATH=f"{commands}{os.pathsep}{environment['PATH']}",
         )
@@ -415,7 +422,8 @@ class ScriptValidationTests(unittest.TestCase):
                 _, guidance, stderr = activate(NVM_FAILS="yes")
                 self.assertEqual(guidance, install)
                 self.assertIn("could not be activated with nvm", stderr)
-                _, guidance, stderr = activate(NVM_DIR=str(root / "missing-nvm"))
+                variable = "BEERHALL" if os_name == "mac" else "NVM_DIR"
+                _, guidance, stderr = activate(**{variable: str(root / "missing-nvm")})
                 self.assertEqual(guidance, install)
                 self.assertIn("nvm is not available", stderr)
 
@@ -544,11 +552,13 @@ class ScriptValidationTests(unittest.TestCase):
                 command.chmod(0o755)
             (hall / ".nvm").mkdir()
             (hall / ".nvm/nvm.sh").write_text('nvm() { echo "nvm $*" >> "$CALLS"; }\n')
+            # The shell settings of macOS point to another nvm, which must not be used.
+            (root / "nvm").mkdir()
+            (root / "nvm/nvm.sh").write_text('nvm() { echo "outside nvm $*" >> "$CALLS"; }\n')
             environment = os.environ.copy()
-            environment.pop("NVM_DIR", None)
             environment.update(
                 ETROBO_ADDON=str(root), ETROBO_OS="mac", ETROBO_USERPROFILE=str(root / "user"),
-                BEERHALL=str(hall), HOME=str(hall), CALLS=str(root / "calls"), TOOL=tool, GH_LOGGED_IN="",
+                BEERHALL=str(hall), HOME=str(hall), NVM_DIR=str(root / "nvm"), CALLS=str(root / "calls"), TOOL=tool, GH_LOGGED_IN="",
                 FAIL_TOOL="", FAIL_NPM="", incomplete="inherited",
                 PATH=os.pathsep.join((str(commands), str(tools), environment["PATH"])),
             )
