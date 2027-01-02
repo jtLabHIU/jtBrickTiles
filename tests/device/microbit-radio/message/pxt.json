@@ -1,0 +1,18 @@
+{
+    "name": "microbit-radio-message",
+    "version": "0.0.1",
+    "description": "Pass the messages of the radio to the browser by USB",
+    "license": "MIT",
+    "dependencies": {
+        "core": "*",
+        "radio": "*",
+        "pxt-jtbricktiles": "github:jtLabHIU/pxt-jtbricktiles#badf236488cd363d235dc94ccbd88bf5dbfb813f"
+    },
+    "files": [
+        "main.ts"
+    ],
+    "supportedTargets": [
+        "microbit"
+    ],
+    "preferredEditor": "tsprj"
+}

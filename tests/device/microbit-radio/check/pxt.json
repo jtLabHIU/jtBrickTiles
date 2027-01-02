@@ -1,0 +1,17 @@
+{
+    "name": "microbit-radio-check",
+    "version": "0.0.1",
+    "description": "Measure how much of the radio of many micro:bits arrives",
+    "license": "MIT",
+    "dependencies": {
+        "core": "*",
+        "radio": "*"
+    },
+    "files": [
+        "main.ts"
+    ],
+    "supportedTargets": [
+        "microbit"
+    ],
+    "preferredEditor": "tsprj"
+}
