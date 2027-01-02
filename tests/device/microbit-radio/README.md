@@ -31,6 +31,7 @@ jtBrickTiles flash logs/microbit-radio-check.hex --repeat
    bash tests/device/microbit-radio/microbit-radio.sh compare   # 1グループだけ、周波数帯を分ける、同じにする
    bash tests/device/microbit-radio/microbit-radio.sh spacing   # 周波数帯の間隔を変える
    bash tests/device/microbit-radio/microbit-radio.sh sweep     # 1グループで、周波数帯を端から端まで変える
+   bash tests/device/microbit-radio/microbit-radio.sh team      # 子機・親機・中継機の組で測る（下の節）
    ```
 
 - 既定では、V2が送信、V1が受信です。`--senders 1 --receivers 2` のように変えます。ほかの指定は `--help` で出ます。
@@ -38,6 +39,18 @@ jtBrickTiles flash logs/microbit-radio-check.hex --repeat
 - 結果の `worst` は、最も届かなかった送信の台の割合、`in a row` は、続けて届かなかった最大の数、最後は受信の強さの平均です。最後の1件より後に失われた分は、`in a row` に入りません。
 - `--output <ファイル>` を付けると、測定ごとの結果をJSONで残します。micro:bitの番号や名前は入りません。
 - MakeCodeやeditorがmicro:bitにつながっていると、始められません。
+
+## 子機・親機・中継機の組で測る（`team`）
+
+子機（V1、1〜3台）のメッセージを親機（V2）が受け取り、その番号を中継機（V2）に送ります。USBでは、V2の1台をつなぎます。その台が中継機になります。
+LEDには、組（A、B、…）と、子機の番号（1〜3）、親機の「P」、中継機の「U」を交互に出します。役割が決まったら、組ごとに並べてから測り直します。
+
+親機からの送り方は、受け取るたびに送る `each` と、100ms（`--together`）ごとに全部の子機の最新の番号を1つにして送る `together` です。1組だけのときと、全組同時のときを測ります。
+
+- `child > parent` と `parent > relay` は、それぞれの区間で届いた割合です。
+- `new values at the relay` は、子機が送った数のうち、中継機に新しい値として届いた割合です。`together` では、次を送るまでに新しい値で置き換わった分も減るので、失われた割合ではありません。
+- `longest time without one` は、どれかの子機の新しい値が途切れた最長の時間です。
+- 周波数帯は、既定では50から5おきです（6組で50〜75）。
 
 ## ブラウザ版で受け取る
 

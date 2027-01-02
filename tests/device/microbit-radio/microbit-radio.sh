@@ -3,7 +3,7 @@
 folder="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 addon_dir="$(cd -- "$folder/../../.." && pwd -P)"
 usage="usage: microbit-radio.sh build check|message
-       microbit-radio.sh find|compare|spacing|sweep [options]   (--help shows the options)"
+       microbit-radio.sh find|compare|spacing|sweep|team [options]   (--help shows the options)"
 
 # Convert a path for Windows.
 windows_path() {
@@ -46,7 +46,7 @@ case "$1" in
         fi
         build_program "$2" || exit 1
         ;;
-    find|compare|spacing|sweep)
+    find|compare|spacing|sweep|team)
         bridge="$(windows_path "$folder/serial-bridge.ps1")" || exit 1
         exec python3 "$folder/microbit-radio.py" "$bridge" "$@"
         ;;

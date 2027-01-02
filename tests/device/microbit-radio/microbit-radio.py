@@ -19,6 +19,10 @@ FOLDER = Path(__file__).resolve().parent
 MAX_GROUPS = 16
 MAX_SENDERS = 8  # of one group
 LAST_BAND = 83
+RELAY = 9
+PARENT = 10
+CHILDREN = 3  # at most, of one team
+EACH = 255
 
 
 class RadioError(Exception):
@@ -68,6 +72,7 @@ class Boards:
     def __init__(self, bridge):
         self.bridge = bridge
         self.replies = []
+        self.connected = None  # the id of the one connected by USB
 
     def request(self, data, attempts=3):
         """Send one request to all micro:bits, and wait until it was passed on."""
@@ -127,8 +132,10 @@ class Boards:
             self.request(bytes([1, int(wait * 100)]), attempts)
             attempts = 3
             for reply in self.collect(wait + 0.2):
-                if len(reply) == 9 and reply[0] == 2:
+                if len(reply) == 10 and reply[0] == 2:
                     found[reply[1:5]] = reply[5]
+                    if reply[9]:
+                        self.connected = reply[1:5]
             quiet = quiet + 1 if len(found) == before else 0
         return found
 
@@ -144,39 +151,50 @@ class Boards:
         start = time.monotonic() + 1.5
         while (left := start - time.monotonic()) > 0.25:
             # Never repeat an old delay: the next one is counted anew.
-            self.request(struct.pack("<BBHHHHBBBBH", 4, run, int(left * 1000), int(settings["seconds"] * 10),
+            self.request(struct.pack("<BBHHHHBBBBHB", 4, run, int(left * 1000), int(settings["seconds"] * 10),
                                      settings["interval"], settings["jitter"], condition["band"], condition["step"],
                                      settings["power"], settings["length"],
-                                     sum(1 << (group - 1) for group in condition["groups"])), attempts=1)
+                                     sum(1 << (group - 1) for group in condition["groups"]),
+                                     condition["forward"]), attempts=1)
             time.sleep(0.05)
         time.sleep(max(0, start + settings["seconds"] + 0.5 - time.monotonic()))
 
     def report(self, run, layout, groups):
-        """Return what each receiver got from each sender, or raise an error if a result is missing."""
+        """Return what each receiver got from each sender, or raise an error if a result is missing.
+
+        In a team, the link of the parent is what the relay got from it, and "values" are the new values of a child
+        that came to the relay. "gap" is the longest time in ms without one.
+        """
         def result(board, index):
-            reply = self.ask(bytes([5]) + board["id"] + bytes([index]), lambda reply: len(reply) == 14 and
+            reply = self.ask(bytes([5]) + board["id"] + bytes([index]), lambda reply: len(reply) == 16 and
                              reply[0] == 6 and reply[1:5] == board["id"] and reply[8] == index)
             if reply is None:
                 raise RadioError(f"no result from {name(board)}")
             if reply[5] != run or reply[6] != board["group"] or reply[7] != board["member"]:
                 raise RadioError(f"{name(board)} did not take part, or was restarted")
-            return struct.unpack("<HHB", reply[9:14])
+            return struct.unpack("<HHBH", reply[9:16])
 
         links = []
         for group in groups:
-            receiver = next(board for board in layout if board["group"] == group and board["member"] == 0)
-            for sender in layout:
-                if sender["group"] != group or sender["member"] == 0:
-                    continue
+            members = {board["member"]: board for board in layout if board["group"] == group}
+            relay = members.pop(RELAY, None)
+            receiver = members.pop(0) if relay is None else members[PARENT]
+            for member, sender in members.items():
                 sent = result(sender, 0)[0]
-                received, missed, strength = result(receiver, sender["member"])
-                links.append({"group": group, "member": sender["member"], "sent": sent, "received": received,
-                              "missed_in_a_row": missed, "strength": -strength if received else None})
+                received, missed, strength, gap = result(relay, 0) if member == PARENT else result(receiver, member)
+                link = {"group": group, "member": member, "sent": sent, "received": received,
+                        "missed_in_a_row": missed, "strength": -strength if received else None}
+                if relay:
+                    link["gap"] = gap
+                    if member != PARENT:
+                        link["values"], _, _, link["value_gap"] = result(relay, member)
+                links.append(link)
         return links
 
 
 def name(board):
-    return f"{chr(64 + board['group'])}{board['member'] or 'R'} (V{board['version']})"
+    member = {0: "R", RELAY: "U", PARENT: "P"}.get(board["member"], board["member"])
+    return f"{chr(64 + board['group'])}{member} (V{board['version']})"
 
 
 def make_layout(found, sender_version, receiver_version, groups=None):
@@ -202,19 +220,44 @@ def make_layout(found, sender_version, receiver_version, groups=None):
     return layout
 
 
-def make_conditions(plan, count, band, step, round_number):
+def make_teams(found, connected, groups=None):
+    """Give each team a relay and a parent (V2), and up to three children (V1). The one connected by USB is a relay."""
+    boards = sorted(found.items())
+    children = [board for board, version in boards if version == 1]
+    others = sorted((board for board, version in boards if version == 2), key=lambda board: board != connected)
+    count = groups or min(len(others) // 2, max(1, len(children) // CHILDREN), MAX_GROUPS)
+    if count == 0 or len(others) < count * 2 or len(children) < count:
+        raise RadioError(f"Not enough micro:bits: V1 x {len(children)}, V2 x {len(others)}. A team needs two V2 and a V1.")
+    if connected not in others:
+        raise RadioError("Connect a V2 by USB. It is the relay of the first team.")
+    layout = []
+    for team in range(1, count + 1):
+        members = {RELAY: others[team - 1], PARENT: others[count + team - 1],
+                   **dict(enumerate(children[team - 1::count][:CHILDREN], 1))}
+        layout += [{"id": board, "version": found[board], "group": team, "member": member, "speed": 10}
+                   for member, board in members.items()]
+    return layout
+
+
+def make_conditions(plan, count, band, step, round_number, together=10):
     """Return the measurements of one round. Each has a label, the bands and the groups that take part."""
     everyone = list(range(1, count + 1))
     one = [round_number % count + 1]
 
-    def condition(label, band, step, groups):
+    def condition(label, band, step, groups, forward=0):
         if band + step * (max(groups) - 1) > LAST_BAND:
             raise RadioError(f"{label}: the bands go beyond {LAST_BAND}. Use fewer groups, or a smaller --band or --step.")
-        return {"label": label, "band": band, "step": step, "groups": groups}
+        return {"label": label, "band": band, "step": step, "groups": groups, "forward": forward}
 
     if plan == "compare":
         return [condition("one group", band, 0, one), condition("all, own bands", band, step, everyone),
                 condition("all, same band", band, 0, everyone)]
+    if plan == "team":
+        conditions = [condition(f"{label}, {way}", band, step, teams, forward)
+                      for label, teams in [("one team", one)] + ([("all teams", everyone)] if count > 1 else [])
+                      for way, forward in (("each", EACH), ("together", together))]
+        # Turn the order around every second time, so that a change with time does not look like one of the way.
+        return conditions[::-1] if (round_number + round_number // count) % 2 else conditions
     if plan == "spacing":
         return [condition(f"spacing {size:2} MHz", band, size, everyone) for size in (0, 1, 2, 3, 5, 8)
                 if band + size * (count - 1) <= LAST_BAND]
@@ -247,13 +290,25 @@ def show(label, links):
           f"{result['received']}/{result['sent']}  in a row {result['missed']}  {strength}", flush=True)
 
 
-def measure(boards, layout, plan, rounds, band, step, settings, results, problems):
+def show_team(label, links):
+    show(f"{label}: child > parent", [link for link in links if link["member"] != PARENT])
+    show(f"{label}: parent > relay", [link for link in links if link["member"] == PARENT])
+    children = [link for link in links if link["member"] != PARENT]
+    sent = sum(link["sent"] for link in children)
+    values = sum(link["values"] for link in children)
+    print(f"  {label}: new values at the relay {100 * values / sent if sent else 0:.2f}%  "
+          f"longest time without one {max(link['value_gap'] for link in children)} ms "
+          f"(at the parent {max(link['gap'] for link in children)} ms)", flush=True)
+
+
+def measure(boards, layout, options, settings, results, problems):
     """Run all conditions in turn, several times. Add to the results and problems, so that an error does not lose them."""
     count = max(board["group"] for board in layout)
     run = random.randrange(256)
-    for round_number in range(rounds):
-        print(f"round {round_number + 1}/{rounds}", flush=True)
-        for condition in make_conditions(plan, count, band, step, round_number):
+    for round_number in range(options.rounds):
+        print(f"round {round_number + 1}/{options.rounds}", flush=True)
+        for condition in make_conditions(options.plan, count, options.band, options.step, round_number,
+                                         options.together // 10):
             for attempt in range(2):
                 run = (run + 1) % 256
                 boards.start(run, condition, settings)
@@ -267,30 +322,34 @@ def measure(boards, layout, plan, rounds, band, step, settings, results, problem
                     boards.assign(layout)
             else:
                 continue
-            show(condition["label"], links)
+            (show_team if options.plan == "team" else show)(condition["label"], links)
             results.append({"round": round_number + 1, **condition, "links": links})
 
 
 def parse(arguments):
     parser = argparse.ArgumentParser(prog="microbit-radio.sh", description="Measure the radio of many micro:bits.")
-    parser.add_argument("plan", choices=["find", "compare", "spacing", "sweep"])
+    parser.add_argument("plan", choices=["find", "compare", "spacing", "sweep", "team"])
     parser.add_argument("--senders", type=int, choices=[1, 2], default=2, help="version of the senders (default 2)")
     parser.add_argument("--receivers", type=int, choices=[1, 2], default=1, help="version of the receivers (default 1)")
     parser.add_argument("--groups", type=int, help="number of groups (default: as many as possible)")
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--seconds", type=float, default=20, help="length of one measurement (default 20)")
-    parser.add_argument("--band", type=int, default=0, help="band of the first group (default 0)")
-    parser.add_argument("--step", type=int, help="distance of the bands (default 8, or 5 for sweep)")
+    parser.add_argument("--band", type=int, help="band of the first group (default 0, or 50 for team)")
+    parser.add_argument("--step", type=int, help="distance of the bands (default 8, or 5 for sweep and team)")
     parser.add_argument("--interval", type=int, default=80, help="shortest time between packets in ms (default 80)")
     parser.add_argument("--jitter", type=int, default=40, help="longest random time added to it in ms (default 40)")
     parser.add_argument("--power", type=int, default=7, help="transmit power, 0 to 7 (default 7)")
     parser.add_argument("--length", type=int, default=18, help="bytes of a packet, 6 to 19 (default 18)")
+    parser.add_argument("--together", type=int, default=100,
+                        help="team: time between the packets of the parent in ms, when it sends all values in one (default 100)")
     parser.add_argument("--output", type=Path, help="write the results to this JSON file")
     options = parser.parse_args(arguments)
     if options.step is None:
-        options.step = 5 if options.plan == "sweep" else 8
+        options.step = 5 if options.plan in ("sweep", "team") else 8
+    if options.band is None:
+        options.band = 50 if options.plan == "team" else 0
     limits = {"groups": (1, MAX_GROUPS), "rounds": (1, 1000), "seconds": (1, 600), "band": (0, LAST_BAND),
-              "step": (1, LAST_BAND), "interval": (1, 10000), "jitter": (0, 10000), "power": (0, 7), "length": (6, 19)}
+              "step": (1, LAST_BAND), "interval": (1, 10000), "jitter": (0, 10000), "power": (0, 7), "length": (6, 19), "together": (10, 2540)}
     for option, (low, high) in limits.items():
         value = getattr(options, option)
         if value is not None and not low <= value <= high:
@@ -305,16 +364,19 @@ def main(options, bridge):
     print(f"found: V1 x {versions.count(1)}, V2 x {versions.count(2)}", flush=True)
     if options.plan == "find":
         return 0
-    layout = make_layout(found, options.senders, options.receivers, options.groups)
+    if options.plan == "team":
+        layout = make_teams(found, boards.connected, options.groups)
+    else:
+        layout = make_layout(found, options.senders, options.receivers, options.groups)
     # Stop before the first measurement if the bands do not fit.
     make_conditions(options.plan, max(board["group"] for board in layout), options.band, options.step, 0)
     boards.assign(layout)
     print("roles: " + ", ".join(name(board) + ("" if board["speed"] == 10 else f" x{board['speed'] / 10:g}")
                                 for board in layout), flush=True)
-    settings = {key: getattr(options, key) for key in ("seconds", "interval", "jitter", "power", "length")}
+    settings = {key: getattr(options, key) for key in ("seconds", "interval", "jitter", "power", "length", "together")}
     results, problems = [], []
     try:
-        measure(boards, layout, options.plan, options.rounds, options.band, options.step, settings, results, problems)
+        measure(boards, layout, options, settings, results, problems)
     except RadioError as error:
         problems.append(str(error))
         raise
@@ -329,7 +391,8 @@ def finish(options, layout, settings, results, problems):
     # Show all rounds together. "worst" is the sender with the lowest share.
     print("total")
     for label in sorted({result["label"] for result in results}):
-        show(label, [link for result in results if result["label"] == label for link in result["links"]])
+        (show_team if options.plan == "team" else show)(
+            label, [link for result in results if result["label"] == label for link in result["links"]])
     if options.output:
         # Leave out the ids, which belong to single micro:bits.
         roles = [{key: value for key, value in board.items() if key != "id"} for board in layout]
