@@ -940,22 +940,25 @@ class ScriptValidationTests(unittest.TestCase):
                 ACTIVATE_SCRIPT=str(ADDON_DIR / "scripts/activate"),
                 addon_dir=str(root),
             )
-            # Run the real function, which replaces itself with an interactive shell.
-            result = subprocess.run(
-                [
-                    "bash",
-                    "-c",
-                    "source <(sed -n '/^start_activated_shell() {$/,/^}$/p' \"$ACTIVATE_SCRIPT\"); "
-                    "start_activated_shell",
-                ],
-                input="jtbricktiles build 'two words'\nexit $?\n",
-                env=environment,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            self.assertEqual(result.returncode, 7, result.stderr)
-            self.assertIn("<build><two words>", result.stdout)
+            (root / "scripts").mkdir()
+            shutil.copy2(ADDON_DIR / "scripts/activate-mac.bashrc", root / "scripts")
+            # Run the real functions, which replace themselves with an interactive shell.
+            for os_name in ("linux", "mac"):
+                result = subprocess.run(
+                    [
+                        "bash",
+                        "-c",
+                        "source <(sed -n '/^open_shell() {$/,/^}$/p; /^start_activated_shell() {$/,/^}$/p' "
+                        "\"$ACTIVATE_SCRIPT\"); start_activated_shell",
+                    ],
+                    input="jtbricktiles build 'two words'\nexit $?\n",
+                    env={**environment, "ETROBO_OS": os_name},
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                self.assertEqual(result.returncode, 7, result.stderr)
+                self.assertIn("<build><two words>", result.stdout)
 
     def test_tracked_files_do_not_differ_only_in_case(self):
         result = subprocess.run(
