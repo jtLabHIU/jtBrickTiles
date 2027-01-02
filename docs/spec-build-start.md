@@ -52,8 +52,8 @@
   1. `scripts/assemble-dist.sh --check` で、既存の配布フォルダーが実行中でないことと、同梱するもの（Desktopの `dist/win-unpacked` と、`pxt-jtbricktiles` の `microbit/` のプログラム）がそろっていることを確かめます。
      問題があれば、何もビルドせずにエラーにします。`build dist` では、時間のかかるビルドの前にも、実行中でないことと `microbit/` を確かめます（`--check-start`）。
   2. s3hの `scripts/build.command --overwrite` で、jtS3Hのアプリと外部アプリの検証とパッケージ作りを行います（`s3h/jtS3H-win32-x64`）。
-  3. `scripts/assemble-dist.sh` で、s3hのパッケージを `repos/` の一時フォルダーに移し、`microbit/` のUART版・GATT版（確認用の `jtbricktiles-gatt-check` は除く）と
-     Desktopを加えます。完成してから既存の配布フォルダーと入れ替えるため、途中で失敗しても前の配布フォルダーが残ります。
+  3. `scripts/assemble-dist.sh` で、s3hのパッケージを `repos/` の一時フォルダーに移し、`microbit/` のUART版と
+     Desktopを加えます。拡張機能の一覧にないGATT版は加えません。完成してから既存の配布フォルダーと入れ替えるため、途中で失敗しても前の配布フォルダーが残ります。
   他者への再配布時には、別途ライセンスと対応ソースの条件を確認します。
 
 ## flash

@@ -1,4 +1,4 @@
-"""Generate a Scratch 3 project that checks every block of micro:bit (UART) on a micro:bit V1 or V2.
+"""Generate a Scratch 3 project that checks every block of micro:bit (jtUART) on a micro:bit V1 or V2.
 
 The micro:bit runs the shipped program (microbit/jtbricktiles-uart in pxt-jtbricktiles, the hex for its version).
 Values are shown in the monitors; hats, key actions and new responses are appended to
@@ -20,8 +20,8 @@ _gatt = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_gatt)
 svg_costume = _gatt.svg_costume
 
-NAME = "jtmicrobituart-check.sb3"
-EXT = "jtmicrobituart"
+NAME = "jtmicrobit-check.sb3"
+EXT = "jtmicrobit"
 
 # gestures in the order of the extension menu; the last three are V2 only
 GESTURES = [
@@ -61,7 +61,7 @@ COLUMNS = [
 ]
 OTHER_VARIABLES = ["名前", "今の返答", "前の返答"]
 
-HELP = """micro:bit (UART) の確認（V1・V2、配布するhexのまま）
+HELP = """micro:bit (jtUART) の確認（V1・V2、配布するhexのまま）
 緑の旗：名前を聞いて接続する（値の読み取りは m、端子の読み取りは j で始める）
 表示：1 文字（Hello!→62文字→日本語）  2 数（-12.5→7→1234）  3 アイコン（順に）
   4 矢印（順に）  5 LEDの模様  6 表示を消す  7/8/9 (2,2)を点灯/消灯/反転
@@ -337,7 +337,7 @@ def build():
         ],
         "monitors": monitors,
         "extensions": [EXT],
-        "meta": {"semver": "3.0.0", "vm": "0.2.0", "agent": "jtBrickTiles micro:bit (UART) check generator"},
+        "meta": {"semver": "3.0.0", "vm": "0.2.0", "agent": "jtBrickTiles micro:bit (jtUART) check generator"},
     }
     return project, assets
 
